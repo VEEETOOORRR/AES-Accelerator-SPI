@@ -1,11 +1,11 @@
 module minisoc_aes_sbox (
-    input  logic       op, // 0 -> Encrypt, 1 -> Decrypt
+    input  logic       decrypt, // 0 -> Encrypt, 1 -> Decrypt
     input  logic [7:0] byte_in,
     output logic [7:0] byte_out
 );
 
     always_comb begin
-        if(op == 0) begin
+        if(decrypt == 0) begin
             case(byte_in)
                 8'h00: byte_out = 8'h63;
                 8'h01: byte_out = 8'h7C;

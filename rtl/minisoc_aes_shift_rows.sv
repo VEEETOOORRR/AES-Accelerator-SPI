@@ -1,11 +1,11 @@
 module minisoc_aes_shift_rows (
-    input  logic         op, // 0 -> Encrypt, 1 -> Decrypt
+    input  logic         decrypt, // 0 -> Encrypt, 1 -> Decrypt
     input  logic [127:0] state_in,
     output logic [127:0] state_out
 );
 
     always_comb begin
-        if(op == 0) begin
+        if(decrypt == 0) begin
             state_out = {
                 // --- Word 0 de saída (bits [127:96]) ---
                 state_in[127:120], // r=0, c=0 <- Byte 0  (sem shift)

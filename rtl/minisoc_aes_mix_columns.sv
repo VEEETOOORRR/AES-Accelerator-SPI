@@ -1,5 +1,5 @@
 module minisoc_aes_mix_columns (
-    input  logic         op, // 0 -> Encrypt, 1 -> Decrypt
+    input  logic         decrypt, // 0 -> Encrypt, 1 -> Decrypt
     input  logic [127:0] state_in,
     output logic [127:0] state_out
 );
@@ -65,7 +65,7 @@ module minisoc_aes_mix_columns (
 
     // Aplicação paralela simultânea nas 4 colunas (Words 0 a 3)
     always_comb begin
-        if(op == 0) begin // Encrypt
+        if(decrypt == 0) begin // Encrypt
             state_out[127:96] = mix_single_column(state_in[127:96]); // Coluna 0
             state_out[95:64]  = mix_single_column(state_in[95:64]);  // Coluna 1
             state_out[63:32]  = mix_single_column(state_in[63:32]);  // Coluna 2
