@@ -3,13 +3,13 @@
 module minisoc_aes_mix_columns_tb;
 
     // Sinais para conectar ao DUT
-    logic         op;        // 0 -> Encrypt, 1 -> Decrypt
+    logic         decrypt;        // 0 -> Encrypt, 1 -> Decrypt
     logic [127:0] state_in;
     logic [127:0] state_out;
 
     // Instanciação do DUT
     minisoc_aes_mix_columns dut (
-        .op       (op),
+        .decrypt  (decrypt),
         .state_in (state_in),
         .state_out(state_out)
     );
@@ -33,16 +33,16 @@ module minisoc_aes_mix_columns_tb;
         end
     endfunction
 
-    // Modelo de referência de MixColumns (op = 0) e InvMixColumns (op = 1) (FIPS 197)
+    // Modelo de referência de MixColumns (decrypt = 0) e InvMixColumns (decrypt = 1) (FIPS 197)
     // Cada linha da matriz é a rotação da linha anterior:
     //   ENC: {02, 03, 01, 01}   DEC: {0e, 0b, 0d, 09}
-    function automatic logic [127:0] ref_mix_columns(input logic op_sel, input logic [127:0] din);
+    function automatic logic [127:0] ref_mix_columns(input logic decrypt_sel, input logic [127:0] din);
         logic [7:0]   base [0:3];
         logic [7:0]   s    [0:3];
         logic [7:0]   acc;
         logic [127:0] dout;
         begin
-            if (op_sel == 1'b0) begin
+            if (decrypt_sel == 1'b0) begin
                 base[0] = 8'h02; base[1] = 8'h03; base[2] = 8'h01; base[3] = 8'h01;
             end else begin
                 base[0] = 8'h0e; base[1] = 8'h0b; base[2] = 8'h0d; base[3] = 8'h09;
@@ -72,7 +72,7 @@ module minisoc_aes_mix_columns_tb;
     // Task para verificação e exibição de detalhes em caso de falha.
     // verbose = 0 imprime apenas as falhas (usada nos testes aleatorios).
     task automatic check_vector(
-        input logic         op_in,
+        input logic         decrypt_in,
         input logic [127:0] test_in,
         input logic [127:0] exp_out,
         input string        test_name,
@@ -80,7 +80,7 @@ module minisoc_aes_mix_columns_tb;
     );
         logic mismatch;
         begin
-            op       = op_in;
+            decrypt  = decrypt_in;
             state_in = test_in;
             #5 // Propagação combinacional
             test_count++;
@@ -88,7 +88,7 @@ module minisoc_aes_mix_columns_tb;
 
             if (mismatch) begin
                 error_count++;
-                $display("[ERRO] Falha no teste '%s' (%s):", test_name, op_in ? "DEC" : "ENC");
+                $display("[ERRO] Falha no teste '%s' (%s):", test_name, decrypt_in ? "DEC" : "ENC");
                 $display("       Entrada:  0x%032X", test_in);
                 $display("       Esperado: 0x%032X", exp_out);
                 $display("       Obtido:   0x%032X", state_out);
@@ -101,7 +101,7 @@ module minisoc_aes_mix_columns_tb;
                     end
                 end
             end else if (verbose) begin
-                $display("[OK] [%s] %s passou.", op_in ? "DEC" : "ENC", test_name);
+                $display("[OK] [%s] %s passou.", decrypt_in ? "DEC" : "ENC", test_name);
             end
         end
     endtask
@@ -115,15 +115,15 @@ module minisoc_aes_mix_columns_tb;
 
         $display("================================================================");
         $display("[INFO] Iniciando Testbench: minisoc_aes_mix_columns_tb");
-        $display("[INFO] Testando ENC (op=0) e DEC (op=1): valores intermediarios");
+        $display("[INFO] Testando ENC (decrypt=0) e DEC (decrypt=1): valores intermediarios");
         $display("[INFO] FIPS-197 (Apendice B e C.1), casos isolados e aleatorios");
         $display("================================================================");
 
         // ====================================================================
-        // MixColumns (op = 0)
+        // MixColumns (decrypt = 0)
         //  - Apêndice B: entrada = estado após ShiftRows, saída = após MixColumns
         // ====================================================================
-        $display("[INFO] --- Modo ENCRYPT (op = 0) ---");
+        $display("[INFO] --- Modo ENCRYPT (decrypt = 0) ---");
 
         check_vector(
             1'b0,
@@ -178,6 +178,62 @@ module minisoc_aes_mix_columns_tb;
             128'h876e46a6_f24ce78c_4d904ad8_97ecc395,
             128'h473794ed_40d4e4a5_a3703aa6_4c9f42bc,
             "FIPS-197 Apendice B (Rodada 9: ShiftRows -> MixColumns)"
+        );
+
+        // NIST AES_Core128 (ECB-AES128 Encryption - Bloco 1, Rodadas 1 a 9)
+        check_vector(
+            1'b0,
+            128'h09287f47_6f746abf_2c4a6204_da08e3ee,
+            128'h529f16c2_978615ca_e01aae54_ba1a2659,
+            "AES_Core128 ENC Bloco 1 (Rodada 1: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h89b5884a_c0565303_2e389b21_604d123c,
+            128'h0f31e929_319a3558_aec95893_39f04d87,
+            "AES_Core128 ENC Bloco 1 (Rodada 2: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h54fe6141_b3b0eab9_68d310af_d60d641e,
+            128'h9151abe1_e5541cfd_014a713e_da7e3134,
+            "AES_Core128 ENC Bloco 1 (Rodada 3: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h912c7676_3af956de_c0f2ce2e_a93e98da,
+            128'h4d25cb1e_ecf71646_7658c73b_49bcc9e9,
+            "AES_Core128 ENC Bloco 1 (Rodada 4: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h3a06981e_1ba543cf_baa99f12_4fefe363,
+            128'hf89b35ec_4e40724e_025b00c7_34d7d81b,
+            "AES_Core128 ENC Bloco 1 (Rodada 5: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h712e6c5c_23d3bdfa_e8310ddd_3fd6df21,
+            128'ha0c56369_6fb884e4_4840bfbe_e1d32f0a,
+            "AES_Core128 ENC Bloco 1 (Rodada 6: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'hbd6d1268_f356657d_dc66bad4_f1e3f416,
+            128'hac394c73_1f8de8c7_6711b210_253ddb33,
+            "AES_Core128 ENC Bloco 1 (Rodada 7: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h98b55410_09a9c5ff_1114ea18_7f3cfd3a,
+            128'hab05b572_c8eb2b92_ec04e2fd_7d21ec34,
+            "AES_Core128 ENC Bloco 1 (Rodada 8: ShiftRow -> MixColumn)"
+        );
+        check_vector(
+            1'b0,
+            128'h8333f0af_ff15a6ed_c191b409_770e815e,
+            128'h1741a118_91c99168_8c36386f_23ad82aa,
+            "AES_Core128 ENC Bloco 1 (Rodada 9: ShiftRow -> MixColumn)"
         );
         check_vector(
             1'b0,
@@ -259,11 +315,11 @@ module minisoc_aes_mix_columns_tb;
         );
 
         // ====================================================================
-        // InvMixColumns (op = 1)
+        // InvMixColumns (decrypt = 1)
         //  - Apêndice C.1 (cifra inversa): entrada = ik_add da rodada N,
         //    saída = istart da rodada N+1
         // ====================================================================
-        $display("[INFO] --- Modo DECRYPT (op = 1) ---");
+        $display("[INFO] --- Modo DECRYPT (decrypt = 1) ---");
 
         check_vector(
             1'b1,
@@ -318,6 +374,118 @@ module minisoc_aes_mix_columns_tb;
             128'h5f726415_57f5bc92_f7be3b29_1db9f91a,
             128'h6353e08c_0960e104_cd70b751_bacad0e7,
             "FIPS-197 Apendice C.1 (Rodada 9: ik_add -> InvMixColumns -> istart da Rodada 10)"
+        );
+
+        // NIST FIPS 197 Apêndice B (inverso - Rodadas 1 a 9)
+        check_vector(
+            1'b1,
+            128'h046681e5_e0cb199a_48f8d37a_2806264c,
+            128'hd4bf5d30_e0b452ae_b84111f1_1e2798e5,
+            "FIPS-197 Apendice B (Rodada 1: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h584dcaf1_1b4b5aac_dbe7caa8_1b6bb0e5,
+            128'h49db873b_45395389_7f02d2f1_77de961a,
+            "FIPS-197 Apendice B (Rodada 2: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h75ec0993_200b6333_53c0cf7c_bb25d0dc,
+            128'hacc1d6b8_efb55a7b_1323cfdf_457311b5,
+            "FIPS-197 Apendice B (Rodada 3: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h0fd6daa9_603138bf_6fc0106b_5eb31301,
+            128'h52a4c894_85116a28_e3cf2fd7_f6505e07,
+            "FIPS-197 Apendice B (Rodada 4: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h25d1a9ad_bd11d168_b63a338e_4c4cc0b0,
+            128'he1fb967c_e8c8ae9b_356cd2ba_974ffb53,
+            "FIPS-197 Apendice B (Rodada 5: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h4b868d6d_2c4a8980_339df4e8_37d218d8,
+            128'ha14f3dfe_78e803fc_10d5a8df_4c632923,
+            "FIPS-197 Apendice B (Rodada 6: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h1415b5bf_461615ec_274656d7_342ad843,
+            128'hf783403f_27433df0_9bb531ff_54aba9d3,
+            "FIPS-197 Apendice B (Rodada 7: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h00512fd1_b1c889ff_54766dcd_fa1b99ea,
+            128'hbe3bd4fe_d4e1f2c8_0a642cc0_da83864d,
+            "FIPS-197 Apendice B (Rodada 8: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+        check_vector(
+            1'b1,
+            128'h473794ed_40d4e4a5_a3703aa6_4c9f42bc,
+            128'h876e46a6_f24ce78c_4d904ad8_97ecc395,
+            "FIPS-197 Apendice B (Rodada 9: MixColumns -> InvMixColumns -> ShiftRows)"
+        );
+
+        // NIST AES_Core128 (ECB-AES128 Decryption - Bloco 1, Rodadas 9 a 1)
+        check_vector(
+            1'b1,
+            128'h1741a118_91c99168_8c36386f_23ad82aa,
+            128'h8333f0af_ff15a6ed_c191b409_770e815e,
+            "AES_Core128 DEC Bloco 1 (Rodada 9: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'hab05b572_c8eb2b92_ec04e2fd_7d21ec34,
+            128'h98b55410_09a9c5ff_1114ea18_7f3cfd3a,
+            "AES_Core128 DEC Bloco 1 (Rodada 8: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'hac394c73_1f8de8c7_6711b210_253ddb33,
+            128'hbd6d1268_f356657d_dc66bad4_f1e3f416,
+            "AES_Core128 DEC Bloco 1 (Rodada 7: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'ha0c56369_6fb884e4_4840bfbe_e1d32f0a,
+            128'h712e6c5c_23d3bdfa_e8310ddd_3fd6df21,
+            "AES_Core128 DEC Bloco 1 (Rodada 6: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'hf89b35ec_4e40724e_025b00c7_34d7d81b,
+            128'h3a06981e_1ba543cf_baa99f12_4fefe363,
+            "AES_Core128 DEC Bloco 1 (Rodada 5: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'h4d25cb1e_ecf71646_7658c73b_49bcc9e9,
+            128'h912c7676_3af956de_c0f2ce2e_a93e98da,
+            "AES_Core128 DEC Bloco 1 (Rodada 4: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'h9151abe1_e5541cfd_014a713e_da7e3134,
+            128'h54fe6141_b3b0eab9_68d310af_d60d641e,
+            "AES_Core128 DEC Bloco 1 (Rodada 3: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'h0f31e929_319a3558_aec95893_39f04d87,
+            128'h89b5884a_c0565303_2e389b21_604d123c,
+            "AES_Core128 DEC Bloco 1 (Rodada 2: KeyAddition -> InvMixColumn)"
+        );
+        check_vector(
+            1'b1,
+            128'h529f16c2_978615ca_e01aae54_ba1a2659,
+            128'h09287f47_6f746abf_2c4a6204_da08e3ee,
+            "AES_Core128 DEC Bloco 1 (Rodada 1: KeyAddition -> InvMixColumn)"
         );
         check_vector(
             1'b1,

@@ -3,13 +3,13 @@
 module minisoc_aes_sub_bytes_tb;
 
     // Sinais para conectar ao DUT
-    logic         op;        // 0 -> Encrypt, 1 -> Decrypt
+    logic         decrypt;        // 0 -> Encrypt, 1 -> Decrypt
     logic [127:0] state_in;
     logic [127:0] state_out;
 
     // Instanciação do DUT
     minisoc_aes_sub_bytes dut (
-        .op       (op),
+        .decrypt  (decrypt),
         .state_in (state_in),
         .state_out(state_out)
     );
@@ -51,11 +51,11 @@ module minisoc_aes_sub_bytes_tb;
     };
 
     // Referência para 1 byte.
-    // op = 0: consulta direta na tabela da S-box.
-    // op = 1: S-box inversa, obtida invertendo a tabela direta (inv[sbox[x]] = x).
+    // decrypt = 0: consulta direta na tabela da S-box.
+    // decrypt = 1: S-box inversa, obtida invertendo a tabela direta (inv[sbox[x]] = x).
     //         Assim a referência da decriptografia é independente da LUT inversa do DUT.
-    function automatic logic [7:0] ref_byte(input logic op_sel, input logic [7:0] b);
-        if (op_sel == 1'b0) begin
+    function automatic logic [7:0] ref_byte(input logic decrypt_sel, input logic [7:0] b);
+        if (decrypt_sel == 1'b0) begin
             return sbox_expected[b];
         end else begin
             for (int j = 0; j < 256; j++) begin
@@ -66,11 +66,11 @@ module minisoc_aes_sub_bytes_tb;
     endfunction
 
     // Modelo de referência para a operação SubBytes / InvSubBytes em 128 bits
-    function automatic logic [127:0] sub_bytes_ref(input logic op_sel, input logic [127:0] din);
+    function automatic logic [127:0] sub_bytes_ref(input logic decrypt_sel, input logic [127:0] din);
         logic [127:0] dout;
         begin
             for (int b = 0; b < 16; b++) begin
-                dout[127 - b*8 -: 8] = ref_byte(op_sel, din[127 - b*8 -: 8]);
+                dout[127 - b*8 -: 8] = ref_byte(decrypt_sel, din[127 - b*8 -: 8]);
             end
             return dout;
         end
@@ -82,7 +82,7 @@ module minisoc_aes_sub_bytes_tb;
     // Task auxiliar para verificação e exibição de erros detalhados.
     // verbose = 0 imprime apenas as falhas (usada nos testes em massa).
     task automatic check_vector(
-        input logic         op_in,
+        input logic         decrypt_in,
         input logic [127:0] test_in,
         input logic [127:0] exp_out,
         input string        test_name,
@@ -90,7 +90,7 @@ module minisoc_aes_sub_bytes_tb;
     );
         logic mismatch;
         begin
-            op       = op_in;
+            decrypt       = decrypt_in;
             state_in = test_in;
             #5 // Aguarda propagação combinacional
             test_count++;
@@ -98,7 +98,7 @@ module minisoc_aes_sub_bytes_tb;
 
             if (mismatch) begin
                 error_count++;
-                $display("[ERRO] Falha no teste '%s' (%s):", test_name, op_in ? "DEC" : "ENC");
+                $display("[ERRO] Falha no teste '%s' (%s):", test_name, decrypt_in ? "DEC" : "ENC");
                 $display("       Entrada:  0x%032X", test_in);
                 $display("       Esperado: 0x%032X", exp_out);
                 $display("       Obtido:   0x%032X", state_out);
@@ -112,7 +112,7 @@ module minisoc_aes_sub_bytes_tb;
                     end
                 end
             end else if (verbose) begin
-                $display("[OK] [%s] %s passou.", op_in ? "DEC" : "ENC", test_name);
+                $display("[OK] [%s] %s passou.", decrypt_in ? "DEC" : "ENC", test_name);
             end
         end
     endtask
@@ -126,40 +126,142 @@ module minisoc_aes_sub_bytes_tb;
 
         $display("================================================================");
         $display("[INFO] Iniciando Testbench: minisoc_aes_sub_bytes_tb");
-        $display("[INFO] Testando ENC (op=0) e DEC (op=1): vetores FIPS-197, casos limite,");
+        $display("[INFO] Testando ENC (decrypt=0) e DEC (decrypt=1): vetores FIPS-197, casos limite,");
         $display("[INFO] varredura exaustiva da S-box e vetores aleatorios");
         $display("================================================================");
 
         // ====================================================================
-        // Criptografia (op = 0)
+        // Criptografia (decrypt = 0)
+        //  - NIST FIPS 197 Apêndice B (Rodadas 1 a 10: Start of Round -> After SubBytes)
+        //  - NIST AES_Core128 (ECB-AES128 Encryption Bloco 1, Rodadas 1 a 10: KeyAddition -> Substitution)
         // ====================================================================
-        $display("[INFO] --- Modo ENCRYPT (op = 0) ---");
+        $display("[INFO] --- Modo ENCRYPT (decrypt = 0) ---");
 
-        // Caso 1: NIST FIPS 197 Apêndice B (Início da Rodada 1)
+        // NIST FIPS 197 Apêndice B (Rodadas 1 a 10)
         check_vector(
             1'b0,
-            128'h19_3d_e3_be_a0_f4_e2_2b_9a_c6_8d_2a_e9_f8_cf_4f,
-            128'hd4_27_11_ae_e0_bf_98_f1_b8_b4_5d_e5_1e_41_8a_84,
-            "FIPS-197 Apendice B (Rodada 1)"
+            128'h19_3d_e3_be_a0_f4_e2_2b_9a_c6_8d_2a_e9_f8_48_08,
+            128'hd4_27_11_ae_e0_bf_98_f1_b8_b4_5d_e5_1e_41_52_30,
+            "FIPS-197 Apendice B (Rodada 1: Start -> SubBytes)"
         );
-
-        // Caso 2: NIST FIPS 197 Apêndice C.1 (Rodada 2)
         check_vector(
             1'b0,
-            128'ha4_74_4f_f2_68_9f_35_2b_6b_5b_ea_43_02_6a_50_49,
-            128'h49_92_84_89_45_db_96_f1_7f_39_87_1a_77_02_53_3b,
-            "FIPS-197 Apendice C.1 (Rodada 2)"
+            128'ha4_9c_7f_f2_68_9f_35_2b_6b_5b_ea_43_02_6a_50_49,
+            128'h49_de_d2_89_45_db_96_f1_7f_39_87_1a_77_02_53_3b,
+            "FIPS-197 Apendice B (Rodada 2: Start -> SubBytes)"
         );
-
-        // Caso 3: NIST FIPS 197 Apêndice C.1 (Rodada 3)
         check_vector(
             1'b0,
-            128'h5c_9a_37_72_5b_5d_5a_64_e4_9b_2f_76_08_80_2a_fc,
-            128'h4a_b8_9a_40_39_4c_be_43_69_14_15_38_30_cd_e5_b0,
-            "FIPS-197 Apendice C.1 (Rodada 3)"
+            128'haa_8f_5f_03_61_dd_e3_ef_82_d2_4a_d2_68_32_46_9a,
+            128'hac_73_cf_7b_ef_c1_11_df_13_b5_d6_b5_45_23_5a_b8,
+            "FIPS-197 Apendice B (Rodada 3: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'h48_6c_4e_ee_67_1d_9d_0d_4d_e3_b1_38_d6_5f_58_e7,
+            128'h52_50_2f_28_85_a4_5e_d7_e3_11_c8_07_f6_cf_6a_94,
+            "FIPS-197 Apendice B (Rodada 4: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'he0_92_7f_e8_c8_63_63_c0_d9_b1_35_50_85_b8_be_01,
+            128'he1_4f_d2_9b_e8_fb_fb_ba_35_c8_96_53_97_6c_ae_7c,
+            "FIPS-197 Apendice B (Rodada 5: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'hf1_00_6f_55_c1_92_4c_ef_7c_c8_8b_32_5d_b5_d5_0c,
+            128'ha1_63_a8_fc_78_4f_29_df_10_e8_3d_23_4c_d5_03_fe,
+            "FIPS-197 Apendice B (Rodada 6: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'h26_0e_2e_17_3d_41_b7_7d_e8_64_72_a9_fd_d2_8b_25,
+            128'hf7_ab_31_f0_27_83_a9_ff_9b_43_40_d3_54_b5_3d_3f,
+            "FIPS-197 Apendice B (Rodada 7: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'h5a_41_42_b1_19_49_dc_1f_a3_e0_19_65_7a_8c_04_0c,
+            128'hbe_83_2c_c8_d4_3b_86_c0_0a_e1_d4_4d_da_64_f2_fe,
+            "FIPS-197 Apendice B (Rodada 8: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'hea_83_5c_f0_04_45_33_2d_65_5d_98_ad_85_96_b0_c5,
+            128'h87_ec_4a_8c_f2_6e_c3_d8_4d_4c_46_95_97_90_e7_a6,
+            "FIPS-197 Apendice B (Rodada 9: Start -> SubBytes)"
+        );
+        check_vector(
+            1'b0,
+            128'heb_40_f2_1e_59_2e_38_84_8b_a1_13_e7_1b_c3_42_d2,
+            128'he9_09_89_72_cb_31_07_5f_3d_32_7d_94_af_2e_2c_b5,
+            "FIPS-197 Apendice B (Rodada 10: Start -> SubBytes)"
         );
 
-        // Caso 4: Todos os bytes nulos (0x00 -> Sbox: 0x63)
+        // NIST AES_Core128 (ECB-AES128 Encryption - Bloco 1, Rodadas 1 a 10)
+        check_vector(
+            1'b0,
+            128'h40bfabf4_06ee4d30_42ca6b99_7a5c5816,
+            128'h090862bf_6f28e304_2c747fee_da4a6a47,
+            "AES_Core128 ENC Bloco 1 (Rodada 1: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'hf265e8d5_1fd2397b_c3b9976d_9076505c,
+            128'h894d9b03_c0b51221_2e56883c_6038534a,
+            "AES_Core128 ENC Bloco 1 (Rodada 2: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'hfdf37cdb_4b0c8c1b_f7fcd8e9_4aa9bbf8,
+            128'h540d10b9_b3fe64af_68b0611e_d6d3ea41,
+            "AES_Core128 ENC Bloco 1 (Rodada 3: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'hacd1ec9c_a242e2c3_1f690f7a_b704b90f,
+            128'h913ecede_3a2c982e_c0f976da_a9f25676,
+            "AES_Core128 ENC Bloco 1 (Rodada 4: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'ha2616e5f_44a54d39_c029e200_92b764e9,
+            128'h3aef9fcf_1b06e312_baa59863_4fa9431e,
+            "AES_Core128 ENC Bloco 1 (Rodada 5: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'h2c4af314_32c3efc9_c8a9b87b_252ecda7,
+            128'h71d60dfa_232edfdd_e8d36c21_3f31bd5c,
+            "AES_Core128 ENC Bloco 1 (Rodada 6: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'hcd4dc013_7eb3ba19_93b939ff_2bd3bcf7,
+            128'hbde3ba7d_f36df4d4_dc561216_f1666568,
+            "AES_Core128 ENC Bloco 1 (Rodada 7: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'he26dbb7d_40d22134_e3b7fda2_6b9b077c,
+            128'h983ceaff_09b5fd18_11a9543a_7f14c510,
+            "AES_Core128 ENC Bloco 1 (Rodada 8: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'h41d7c653_7d669140_dd2f179d_02acc51b,
+            128'h830eb4ed_ff338109_c115f05e_7791a6af,
+            "AES_Core128 ENC Bloco 1 (Rodada 9: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b0,
+            128'hbb36c7eb_88334d49_a4e7112e_74f182c4,
+            128'hea05c6e9_c4c3e33b_49948231_92a1131c,
+            "AES_Core128 ENC Bloco 1 (Rodada 10: KeyAddition -> Substitution)"
+        );
+
+        // Todos os bytes nulos (0x00 -> Sbox: 0x63)
         check_vector(
             1'b0,
             128'h00000000_00000000_00000000_00000000,
@@ -167,7 +269,7 @@ module minisoc_aes_sub_bytes_tb;
             "Todos os bytes 0x00"
         );
 
-        // Caso 5: Todos os bytes em 0xFF (0xFF -> Sbox: 0x16)
+        // Todos os bytes em 0xFF (0xFF -> Sbox: 0x16)
         check_vector(
             1'b0,
             128'hffffffff_ffffffff_ffffffff_ffffffff,
@@ -175,7 +277,7 @@ module minisoc_aes_sub_bytes_tb;
             "Todos os bytes 0xFF"
         );
 
-        // Caso 6: Todos os bytes em 0x52 (0x52 -> Sbox: 0x00)
+        // Todos os bytes em 0x52 (0x52 -> Sbox: 0x00)
         check_vector(
             1'b0,
             128'h52525252_52525252_52525252_52525252,
@@ -183,7 +285,7 @@ module minisoc_aes_sub_bytes_tb;
             "Todos os bytes 0x52 -> Saida nula"
         );
 
-        // Caso 7: Sequência incremental de bytes 0x00 a 0x0F
+        // Sequência incremental de bytes 0x00 a 0x0F
         check_vector(
             1'b0,
             128'h00010203_04050607_08090a0b_0c0d0e0f,
@@ -191,7 +293,7 @@ module minisoc_aes_sub_bytes_tb;
             "Bytes sequenciais 0x00 a 0x0F"
         );
 
-        // Caso 8: Sequência incremental de bytes 0x10 a 0x1F
+        // Sequência incremental de bytes 0x10 a 0x1F
         check_vector(
             1'b0,
             128'h10111213_14151617_18191a1b_1c1d1e1f,
@@ -199,7 +301,7 @@ module minisoc_aes_sub_bytes_tb;
             "Bytes sequenciais 0x10 a 0x1F"
         );
 
-        // Caso 9: Padrão homogêneo 0xA5 (0xA5 -> Sbox: 0x06)
+        // Padrão homogêneo 0xA5 (0xA5 -> Sbox: 0x06)
         check_vector(
             1'b0,
             128'ha5a5a5a5_a5a5a5a5_a5a5a5a5_a5a5a5a5,
@@ -208,32 +310,197 @@ module minisoc_aes_sub_bytes_tb;
         );
 
         // ====================================================================
-        // Descriptografia (op = 1): os mesmos pares, com entrada e saída trocadas
+        // Descriptografia (decrypt = 1)
+        //  - NIST FIPS 197 Apêndice C.1 (Cifragem Inversa, Rodadas 1 a 10: is_row -> InvSubBytes -> is_box)
+        //  - NIST FIPS 197 Apêndice B (inverso, Rodadas 1 a 10: After SubBytes -> Start of Round)
+        //  - NIST AES_Core128 (ECB-AES128 Decryption Bloco 1: KeyAddition/InvMixColumn -> Substitution)
         // ====================================================================
-        $display("[INFO] --- Modo DECRYPT (op = 1) ---");
+        $display("[INFO] --- Modo DECRYPT (decrypt = 1) ---");
 
-        // Caso 1: inverso do Apêndice B (Rodada 1)
+        // NIST FIPS 197 Apêndice C.1 (Cifragem Inversa - Rodadas 1 a 10)
         check_vector(
             1'b1,
-            128'hd4_27_11_ae_e0_bf_98_f1_b8_b4_5d_e5_1e_41_8a_84,
-            128'h19_3d_e3_be_a0_f4_e2_2b_9a_c6_8d_2a_e9_f8_cf_4f,
+            128'h7a9f1027_89d5f50b_2beffd9f_3dca4ea7,
+            128'hbd6e7c3d_f2b5779e_0b61216e_8b10b689,
+            "FIPS-197 Apendice C.1 (Rodada 1: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h5411f4b5_6bd9700e_96a0902f_a1bb9aa1,
+            128'hfde3bad2_05e5d0d7_3547964e_f1fe37f1,
+            "FIPS-197 Apendice C.1 (Rodada 2: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h3e175076_b61c0467_8dfc2295_f6a8bfc0,
+            128'hd1876c0f_79c4300a_b45594ad_d66ff41f,
+            "FIPS-197 Apendice C.1 (Rodada 3: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'hb415f801_6858552e_4bb6124c_5f998a4c,
+            128'hc62fe109_f75eedc3_cc79395d_84f9cf5d,
+            "FIPS-197 Apendice C.1 (Rodada 4: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'he847f565_14dadde2_3f77b64f_e7f7d490,
+            128'hc81677bc_9b7ac93b_25027992_b0261996,
+            "FIPS-197 Apendice C.1 (Rodada 5: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h36400926_f9336d2d_9fb59d23_c42c3950,
+            128'h24724023_6966b3fa_6ed27532_88425b6c,
+            "FIPS-197 Apendice C.1 (Rodada 6: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h2dfb0234_3f6d12dd_09337ec7_5b36e3f0,
+            128'hfa636a28_25b339c9_40668a31_57244d17,
+            "FIPS-197 Apendice C.1 (Rodada 7: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h3b59cb73_fcd90ee0_5774222d_c067fb68,
+            128'h4915598f_55e5d7a0_daca94fa_1f0a63f7,
+            "FIPS-197 Apendice C.1 (Rodada 8: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'ha761ca9b_97be8b45_d8ad1a61_1fc97369,
+            128'h89d810e8_855ace68_2d1843d8_cb128fe4,
+            "FIPS-197 Apendice C.1 (Rodada 9: is_row -> InvSubBytes -> is_box)"
+        );
+        check_vector(
+            1'b1,
+            128'h63cab704_0953d051_cd60e0e7_ba70e18c,
+            128'h00102030_40506070_8090a0b0_c0d0e0f0,
+            "FIPS-197 Apendice C.1 (Rodada 10: is_row -> InvSubBytes -> is_box)"
+        );
+
+        // NIST FIPS 197 Apêndice B (inverso - Rodadas 1 a 10)
+        check_vector(
+            1'b1,
+            128'hd4_27_11_ae_e0_bf_98_f1_b8_b4_5d_e5_1e_41_52_30,
+            128'h19_3d_e3_be_a0_f4_e2_2b_9a_c6_8d_2a_e9_f8_48_08,
             "FIPS-197 Apendice B (Rodada 1, inverso)"
         );
-
-        // Caso 2: inverso do Apêndice C.1 (Rodada 2)
         check_vector(
             1'b1,
-            128'h49_92_84_89_45_db_96_f1_7f_39_87_1a_77_02_53_3b,
-            128'ha4_74_4f_f2_68_9f_35_2b_6b_5b_ea_43_02_6a_50_49,
-            "FIPS-197 Apendice C.1 (Rodada 2, inverso)"
+            128'h49_de_d2_89_45_db_96_f1_7f_39_87_1a_77_02_53_3b,
+            128'ha4_9c_7f_f2_68_9f_35_2b_6b_5b_ea_43_02_6a_50_49,
+            "FIPS-197 Apendice B (Rodada 2, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'hac_73_cf_7b_ef_c1_11_df_13_b5_d6_b5_45_23_5a_b8,
+            128'haa_8f_5f_03_61_dd_e3_ef_82_d2_4a_d2_68_32_46_9a,
+            "FIPS-197 Apendice B (Rodada 3, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'h52_50_2f_28_85_a4_5e_d7_e3_11_c8_07_f6_cf_6a_94,
+            128'h48_6c_4e_ee_67_1d_9d_0d_4d_e3_b1_38_d6_5f_58_e7,
+            "FIPS-197 Apendice B (Rodada 4, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'he1_4f_d2_9b_e8_fb_fb_ba_35_c8_96_53_97_6c_ae_7c,
+            128'he0_92_7f_e8_c8_63_63_c0_d9_b1_35_50_85_b8_be_01,
+            "FIPS-197 Apendice B (Rodada 5, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'ha1_63_a8_fc_78_4f_29_df_10_e8_3d_23_4c_d5_03_fe,
+            128'hf1_00_6f_55_c1_92_4c_ef_7c_c8_8b_32_5d_b5_d5_0c,
+            "FIPS-197 Apendice B (Rodada 6, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'hf7_ab_31_f0_27_83_a9_ff_9b_43_40_d3_54_b5_3d_3f,
+            128'h26_0e_2e_17_3d_41_b7_7d_e8_64_72_a9_fd_d2_8b_25,
+            "FIPS-197 Apendice B (Rodada 7, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'hbe_83_2c_c8_d4_3b_86_c0_0a_e1_d4_4d_da_64_f2_fe,
+            128'h5a_41_42_b1_19_49_dc_1f_a3_e0_19_65_7a_8c_04_0c,
+            "FIPS-197 Apendice B (Rodada 8, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'h87_ec_4a_8c_f2_6e_c3_d8_4d_4c_46_95_97_90_e7_a6,
+            128'hea_83_5c_f0_04_45_33_2d_65_5d_98_ad_85_96_b0_c5,
+            "FIPS-197 Apendice B (Rodada 9, inverso)"
+        );
+        check_vector(
+            1'b1,
+            128'he9_09_89_72_cb_31_07_5f_3d_32_7d_94_af_2e_2c_b5,
+            128'heb_40_f2_1e_59_2e_38_84_8b_a1_13_e7_1b_c3_42_d2,
+            "FIPS-197 Apendice B (Rodada 10, inverso)"
         );
 
-        // Caso 3: inverso do Apêndice C.1 (Rodada 3)
+        // NIST AES_Core128 (ECB-AES128 Decryption - Bloco 1)
         check_vector(
             1'b1,
-            128'h4a_b8_9a_40_39_4c_be_43_69_14_15_38_30_cd_e5_b0,
-            128'h5c_9a_37_72_5b_5d_5a_64_e4_9b_2f_76_08_80_2a_fc,
-            "FIPS-197 Apendice C.1 (Rodada 3, inverso)"
+            128'heac3821c_c49413e9_49a1c63b_9205e331,
+            128'hbb3311c4_88e782eb_a4f1c749_74364d2e,
+            "AES_Core128 DEC Bloco 1 (Inicial: KeyAddition -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h8333f0af_ff15a6ed_c191b409_770e815e,
+            128'h4166171b_7d2fc553_ddacc640_02d7919d,
+            "AES_Core128 DEC Bloco 1 (Rodada 9: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h98b55410_09a9c5ff_1114ea18_7f3cfd3a,
+            128'he2d2fd7c_40b7077d_e39bbb34_6b6d21a2,
+            "AES_Core128 DEC Bloco 1 (Rodada 8: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'hbd6d1268_f356657d_dc66bad4_f1e3f416,
+            128'hcdb339f7_7eb9bc13_93d3c019_2b4dbaff,
+            "AES_Core128 DEC Bloco 1 (Rodada 7: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h712e6c5c_23d3bdfa_e8310ddd_3fd6df21,
+            128'h2cc3b8a7_32a9cd14_c82ef3c9_254aef7b,
+            "AES_Core128 DEC Bloco 1 (Rodada 6: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h3a06981e_1ba543cf_baa99f12_4fefe363,
+            128'ha2a5e2e9_4429645f_c0b76e39_92614d00,
+            "AES_Core128 DEC Bloco 1 (Rodada 5: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h912c7676_3af956de_c0f2ce2e_a93e98da,
+            128'hac420f0f_a269b99c_1f04ecc3_b7d1e27a,
+            "AES_Core128 DEC Bloco 1 (Rodada 4: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h54fe6141_b3b0eab9_68d310af_d60d641e,
+            128'hfd0cd8f8_4bfcbbdb_f7a97c1b_4af38ce9,
+            "AES_Core128 DEC Bloco 1 (Rodada 3: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h89b5884a_c0565303_2e389b21_604d123c,
+            128'hf2d2975c_1fb950d5_c376e87b_9065396d,
+            "AES_Core128 DEC Bloco 1 (Rodada 2: InvMixColumn -> Substitution)"
+        );
+        check_vector(
+            1'b1,
+            128'h09287f47_6f746abf_2c4a6204_da08e3ee,
+            128'h40ee6b16_06ca58f4_425cab30_7abf4d99,
+            "AES_Core128 DEC Bloco 1 (Rodada 1: InvMixColumn -> Substitution)"
         );
 
         // Caso 4: Todos os bytes em 0x63 (0x63 -> InvSbox: 0x00)
