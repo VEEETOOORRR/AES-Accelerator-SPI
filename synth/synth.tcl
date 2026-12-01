@@ -3,7 +3,7 @@
 # Projeto: Vending Machine (SystemVerilog)
 # ============================================================
 
-set top_module "porta_and"
+set top_module "minisoc_aes_dp"
 
 # 0. DIRETÓRIOS DE SAÍDA
 set reports_dir "./synth/reports"
@@ -22,7 +22,7 @@ if { ![file exists $netlist_dir] } {
 source ./synth/.synopsys_dc.setup
 
 # 2. LER OS ARQUIVOS RTL
-set rtl_files [concat  [glob -nocomplain ./rtl/pkg/*.sv] [glob -nocomplain ./rtl/*.sv]]
+set rtl_files [concat [glob -nocomplain ./rtl/*.sv]]
 analyze -format sverilog $rtl_files
 
 # 3. ELABORAR O DESIGN (Módulo Principal)
