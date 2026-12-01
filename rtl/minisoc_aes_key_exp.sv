@@ -1,9 +1,10 @@
 module minisoc_aes_key_exp (
     input  logic         clk,
     input  logic         rst,
-    input  logic         op,        // 0 -> Encrypt, 1 -> Decrypt
+    input  logic         decrypt,        // 0 -> Encrypt, 1 -> Decrypt
+    input  logic         start,
     input  logic [127:0] key_in,
-    input  logic [3:0]   key_addr,  // 0..10: lê chave; 4'hF: carrega nova chave
+    input  logic [3:0]   key_addr,
     output logic [127:0] key_out,
     output logic [3:0]   key_ready  // Indica o índice da última chave pronta (0 a 10)
 );
@@ -39,25 +40,25 @@ module minisoc_aes_key_exp (
     endfunction
 
     // 3. SubWord: 4 S-Boxes diretas em paralelo
-    assign w3_prev = keys_reg[current_key - 4'd1][31:0];
+    assign w3_prev = keys_reg[(current_key > 4'd0) ? (current_key - 4'd1) : 4'd0][31:0];
     assign rot_w   = RotWord(w3_prev);
 
     genvar i;
     generate
         for (i = 0; i < 4; i++) begin : gen_subword
             minisoc_aes_sbox u_sbox (
-                .op      (1'b0), // Sempre S-Box direta no KeyExpansion
-                .data_in (rot_w[31 - i*8 -: 8]),
-                .data_out(sub_w[31 - i*8 -: 8])
+                .decrypt (1'b0), // Sempre S-Box direta no KeyExpansion
+                .byte_in (rot_w[31 - i*8 -: 8]),
+                .byte_out(sub_w[31 - i*8 -: 8])
             );
         end
     endgenerate
 
     // 4. Encadeamento combinacional das 4 palavras da rodada atual
     always_comb begin
-        w0_prev = keys_reg[current_key - 4'd1][127:96];
-        w1_prev = keys_reg[current_key - 4'd1][95:64];
-        w2_prev = keys_reg[current_key - 4'd1][63:32];
+        w0_prev = keys_reg[(current_key > 4'd0) ? (current_key - 4'd1) : 4'd0][127:96];
+        w1_prev = keys_reg[(current_key > 4'd0) ? (current_key - 4'd1) : 4'd0][95:64];
+        w2_prev = keys_reg[(current_key > 4'd0) ? (current_key - 4'd1) : 4'd0][63:32];
         rcon_w  = get_rcon(current_key);
 
         w0_next = w0_prev ^ sub_w ^ rcon_w; // Primeira palavra (não-linear)
@@ -67,10 +68,9 @@ module minisoc_aes_key_exp (
     end
 
     // 5. Máquina de Estados Sequencial
-    typedef enum logic [1:0] {
+    typedef enum logic {
         IDLE,
-        RKEY_GEN,
-        DONE
+        RKEY_GEN
     } key_exp_fsm_t;
 
     key_exp_fsm_t key_exp_fsm;
@@ -84,11 +84,14 @@ module minisoc_aes_key_exp (
         end else begin
             case (key_exp_fsm)
                 IDLE: begin
-                    if (key_addr == 4'hF) begin
-                        keys_reg[0] <= key_in;
-                        current_key <= 1;
-                        key_ready   <= 0; // K0 já está pronta
-                        key_exp_fsm <= RKEY_GEN;
+                    if (start) begin
+                        // Expande se ainda não concluiu todas as 10 chaves OU se a chave mudou
+                        if ((key_ready != 4'd10) || (keys_reg[0] != key_in)) begin
+                            keys_reg[0] <= key_in;
+                            current_key <= 4'd1;
+                            key_ready   <= 4'd0; // K0 já está pronta
+                            key_exp_fsm <= RKEY_GEN;
+                        end 
                     end
                 end
 
@@ -98,19 +101,9 @@ module minisoc_aes_key_exp (
                     key_ready             <= current_key;
 
                     if (current_key == 4'd10) begin
-                        key_exp_fsm <= DONE;
+                        key_exp_fsm <= IDLE;
                     end else begin
                         current_key <= current_key + 1;
-                    end
-                end
-
-                DONE: begin
-                    // Permite carregar uma nova chave sem precisar resetar o módulo
-                    if (key_addr == 4'hF) begin
-                        keys_reg[0] <= key_in;
-                        current_key <= 1;
-                        key_ready   <= 0;
-                        key_exp_fsm <= RKEY_GEN;
                     end
                 end
 
@@ -119,13 +112,24 @@ module minisoc_aes_key_exp (
         end
     end
 
-    // 6. Leitura assíncrona do banco de chaves pelo módulo Top
+// 6. Leitura assíncrona do banco de chaves (w para Encrypt, dw para Decrypt)
+    logic [127:0] inv_mix_key;
+
+    minisoc_aes_mix_columns u_key_inv_mix (
+        .decrypt  (1'b1),
+        .state_in ((key_addr <= 4'd10) ? keys_reg[key_addr] : 128'd0),
+        .state_out(inv_mix_key)
+    );
+
     always_comb begin
         if (key_addr <= 4'd10) begin
-            key_out = keys_reg[key_addr];
+            if (decrypt && (key_addr >= 4'd1) && (key_addr <= 4'd9)) begin
+                key_out = inv_mix_key;        // dw[1..9] = InvMixColumns(w[1..9])
+            end else begin
+                key_out = keys_reg[key_addr]; // dw[0] = w[0] e dw[10] = w[10]
+            end
         end else begin
             key_out = 128'd0;
         end
     end
-
 endmodule
