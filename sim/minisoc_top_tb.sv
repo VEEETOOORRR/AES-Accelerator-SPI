@@ -1,12 +1,13 @@
 `timescale 1ns / 1ps
 
-module minisoc_aes_top_tb;
+module minisoc_top_tb;
 
     minisoc_aes_sub_bytes_tb   #(.STANDALONE(0)) subBytes_tb();
     minisoc_aes_shift_rows_tb  #(.STANDALONE(0)) shiftRows_tb();
     minisoc_aes_mix_columns_tb #(.STANDALONE(0)) mixColumns_tb();
     minisoc_aes_key_exp_tb     #(.STANDALONE(0)) keyExp_tb();
     minisoc_aes_dp_tb          #(.STANDALONE(0)) dp_tb();
+    minisoc_spi_tb             #(.STANDALONE(0)) spi_tb();
 
     int total_errors;
 
@@ -16,8 +17,14 @@ module minisoc_aes_top_tb;
         mixColumns_tb.run_tests();
         keyExp_tb.run_tests();
         dp_tb.run_tests();
+        spi_tb.run_tests();
 
-        total_errors = subBytes_tb.error_count + shiftRows_tb.error_count + mixColumns_tb.error_count + keyExp_tb.error_count + dp_tb.error_count;
+        total_errors = subBytes_tb.error_count +
+                       shiftRows_tb.error_count +
+                       mixColumns_tb.error_count +
+                       keyExp_tb.error_count +
+                       dp_tb.error_count +
+                       spi_tb.error_count;
 
         $display("================================================================");
         if (total_errors == 0)
@@ -30,8 +37,7 @@ module minisoc_aes_top_tb;
 
     initial begin
         $dumpfile("waves.fsdb");
-        $dumpvars(0, minisoc_aes_top_tb);
+        $dumpvars(0, minisoc_top_tb);
     end
-
 
 endmodule
