@@ -116,6 +116,14 @@ module minisoc_spi_tb;
     // Tasks Auxiliares de Reset, Protocolo SPI Modo 0 e Verificação
     // ========================================================================
 
+    task automatic wait_clk(input int n);
+        int k;
+        begin
+            k = 0;
+            while (k < n) @(posedge clk) k++;
+        end
+    endtask
+
     task automatic apply_reset();
         begin
             rst_n           = 1'b0;
@@ -127,10 +135,9 @@ module minisoc_spi_tb;
             aes_error       = 1'b0;
             aes_blocks_done = 9'd0;
             pll_locked      = 1'b0;
-            repeat (10) @(posedge clk);
-            #0.1;
-            rst_n = 1'b1;
-            repeat (5) @(posedge clk);
+            wait_clk(10);
+            #0.1 rst_n = 1'b1;
+            wait_clk(5);
         end
     endtask
 
@@ -147,15 +154,14 @@ module minisoc_spi_tb;
     );
         logic miso_before_rise;
         logic miso_after_rise;
+        int   i;
         begin
             rx_frame = 40'd0;
 
             // Garante CPOL=0 em repouso e MISO=0 com CS desativado
             spi_sclk = 1'b0;
             spi_cs_n = 1'b1;
-            #(SCLK_HALF_PERIOD);
-
-            if (verify_mode0) begin
+            #(SCLK_HALF_PERIOD) if (verify_mode0) begin
                 test_count++;
                 if (spi_miso !== 1'b0) begin
                     error_count++;
@@ -167,10 +173,10 @@ module minisoc_spi_tb;
             // Ativa CS e coloca MSB (bit 39) em MOSI antes da 1ª borda de subida (CPHA=0)
             spi_mosi = tx_frame[39];
             spi_cs_n = 1'b0;
-            #(SCLK_HALF_PERIOD);
+            i        = 39;
 
             // 40 ciclos de spi_sclk (MSB-first: i = 39 downto 0)
-            for (int i = 39; i >= 0; i--) begin
+            #(SCLK_HALF_PERIOD) while (i >= 0) begin
                 // Amostra MISO antes da borda de subida (deve já estar estável em Mode 0)
                 miso_before_rise = spi_miso;
 
@@ -180,8 +186,7 @@ module minisoc_spi_tb;
 
                 // Verifica estabilidade de MISO após borda de subida (para bits 39..1,
                 // onde o frame ainda não terminou)
-                #1.0;
-                miso_after_rise = spi_miso;
+                #1.0 miso_after_rise = spi_miso;
                 if (verify_mode0 && (i > 0)) begin
                     test_count++;
                     if (miso_after_rise !== miso_before_rise) begin
@@ -191,18 +196,15 @@ module minisoc_spi_tb;
                     end
                 end
 
-                #(SCLK_HALF_PERIOD - 1.0);
-
                 // Borda de descida: Slave atualiza MISO e Master prepara próximo MOSI
-                spi_sclk = 1'b0;
+                #(SCLK_HALF_PERIOD - 1.0) spi_sclk = 1'b0;
                 if (i > 0) begin
                     spi_mosi = tx_frame[i - 1];
                 end else begin
                     spi_mosi = 1'b0;
                 end
 
-                #1.0;
-                if (verify_mode0 && (i > 0)) begin
+                #1.0 if (verify_mode0 && (i > 0)) begin
                     test_count++;
                     if (spi_miso !== exp_miso_frame[i - 1]) begin
                         error_count++;
@@ -211,7 +213,7 @@ module minisoc_spi_tb;
                     end
                 end
 
-                #(SCLK_HALF_PERIOD - 1.0);
+                #(SCLK_HALF_PERIOD - 1.0) i--;
             end
 
             // Finaliza transação elevando CS
@@ -219,7 +221,7 @@ module minisoc_spi_tb;
             spi_mosi = 1'b0;
 
             // Aguarda propagação CDC (spi_sclk -> clk)
-            repeat (10) @(posedge clk);
+            wait_clk(10);
         end
     endtask
 
@@ -447,7 +449,7 @@ module minisoc_spi_tb;
         aes_error       = 1'b1;   // bit [2]
         aes_done        = 1'b1;   // bit [1]
         aes_busy        = 1'b0;   // bit [0]
-        repeat (4) @(posedge clk);
+        wait_clk(4);
 
         spi_write(ADDR_AES_STATUS, 32'hFFFF_FFFF);
         spi_read(ADDR_AES_STATUS, rd_val);
@@ -464,7 +466,7 @@ module minisoc_spi_tb;
         aes_error       = 1'b0;
         aes_done        = 1'b0;
         aes_busy        = 1'b1;
-        repeat (4) @(posedge clk);
+        wait_clk(4);
         spi_read(ADDR_AES_STATUS, rd_val);
         check_u32(rd_val, {20'd0, 9'd256, 1'b0, 1'b0, 1'b1},
                   "AES_STATUS (0x0C) reflete atualizacao das entradas de hardware");
@@ -480,13 +482,13 @@ module minisoc_spi_tb;
 
         // 5c. SYSTEM_STATUS (0x0F): testa com pll_locked=0 e pll_locked=1 tentando sobrescrever
         pll_locked = 1'b0;
-        repeat (4) @(posedge clk);
+        wait_clk(4);
         spi_write(ADDR_SYSTEM_STATUS, 32'hFFFF_FFFF);
         spi_read(ADDR_SYSTEM_STATUS, rd_val);
         check_u32(rd_val, 32'h0000_0000, "SYSTEM_STATUS (0x0F) inalterado (pll_locked=0) apos escrita 0xFFFFFFFF");
 
         pll_locked = 1'b1;
-        repeat (4) @(posedge clk);
+        wait_clk(4);
         spi_write(ADDR_SYSTEM_STATUS, 32'h0000_0000);
         spi_read(ADDR_SYSTEM_STATUS, rd_val);
         check_u32(rd_val, 32'h0000_0001, "SYSTEM_STATUS (0x0F) inalterado (pll_locked=1) apos escrita 0x00000000");
@@ -519,22 +521,21 @@ module minisoc_spi_tb;
         // Frame abortado (somente 20 pulsos de spi_sclk antes de CS subir): NÃO deve sobrescrever KEY0
         begin
             logic [39:0] abort_frame;
+            int          i;
             abort_frame = {1'b0, ADDR_KEY0, 1'b0, 32'hBAD0_BAD0};
             spi_sclk = 1'b0;
             spi_cs_n = 1'b1;
-            #(SCLK_HALF_PERIOD);
-            spi_mosi = abort_frame[39];
+            #(SCLK_HALF_PERIOD) spi_mosi = abort_frame[39];
             spi_cs_n = 1'b0;
-            #(SCLK_HALF_PERIOD);
-            for (int i = 39; i >= 20; i--) begin
+            i        = 39;
+            #(SCLK_HALF_PERIOD) while (i >= 20) begin
                 spi_sclk = 1'b1;
-                #(SCLK_HALF_PERIOD);
-                spi_sclk = 1'b0;
+                #(SCLK_HALF_PERIOD) spi_sclk = 1'b0;
                 spi_mosi = (i > 0) ? abort_frame[i - 1] : 1'b0;
-                #(SCLK_HALF_PERIOD);
+                #(SCLK_HALF_PERIOD) i--;
             end
             spi_cs_n = 1'b1;
-            repeat (10) @(posedge clk);
+            wait_clk(10);
 
             spi_read(ADDR_KEY0, rd_val);
             check_u32(rd_val, 32'h2b7e_1516, "Frame abortado (20 bits) nao altera KEY0");
@@ -543,25 +544,24 @@ module minisoc_spi_tb;
         // Frame com clocks extras (48 bits): deve capturar apenas os 40 primeiros bits sem corromper
         begin
             logic [39:0] long_frame;
-            int prev_pulses;
+            int          prev_pulses;
+            int          i;
             prev_pulses = start_pulse_count;
             long_frame  = {1'b0, ADDR_AES_CONTROL, 1'b0, {27'd0, 3'b010, 1'b1, 1'b1}};
 
             spi_sclk = 1'b0;
             spi_cs_n = 1'b1;
-            #(SCLK_HALF_PERIOD);
-            spi_mosi = long_frame[39];
+            #(SCLK_HALF_PERIOD) spi_mosi = long_frame[39];
             spi_cs_n = 1'b0;
-            #(SCLK_HALF_PERIOD);
-            for (int i = 0; i < 48; i++) begin
+            i        = 0;
+            #(SCLK_HALF_PERIOD) while (i < 48) begin
                 spi_sclk = 1'b1;
-                #(SCLK_HALF_PERIOD);
-                spi_sclk = 1'b0;
+                #(SCLK_HALF_PERIOD) spi_sclk = 1'b0;
                 spi_mosi = (i < 39) ? long_frame[38 - i] : 1'b1; // bits extras todos em 1
-                #(SCLK_HALF_PERIOD);
+                #(SCLK_HALF_PERIOD) i++;
             end
             spi_cs_n = 1'b1;
-            repeat (10) @(posedge clk);
+            wait_clk(10);
 
             test_count++;
             if ((start_pulse_count - prev_pulses) !== 1 || cfg_aes_mode !== 3'b010 || cfg_aes_decrypt !== 1'b1) begin
@@ -593,13 +593,13 @@ module minisoc_spi_tb;
         spi_write(ADDR_AES_CONTROL, {27'd0, 3'b001, 1'b0, 1'b0}); // 7. CBC Encrypt sem START
         spi_write(ADDR_SYSTEM_CONTROL, {28'd0, 2'b01, 1'b1, 1'b0}); // 8. PLL /2, ENABLE=1, MEM=0
         pll_locked = 1'b1;                             // Simula lock do PLL
-        repeat (4) @(posedge clk);
+        wait_clk(4);
         spi_read(ADDR_SYSTEM_STATUS, rd_val);          // 9. Lê PLL_LOCKED=1
         check_u32(rd_val, 32'h0000_0001, "Secao 9: SYSTEM_STATUS.PLL_LOCKED == 1");
         spi_write(ADDR_SYSTEM_CONTROL, {28'd0, 2'b01, 1'b1, 1'b1}); // 10. MEM_SEL_AES=1
         spi_write(ADDR_AES_CONTROL, {27'd0, 3'b001, 1'b0, 1'b1});   // 11. START=1
         aes_busy = 1'b0; aes_done = 1'b1; aes_error = 1'b0; aes_blocks_done = 9'd4;
-        repeat (4) @(posedge clk);
+        wait_clk(4);
         spi_read(ADDR_AES_STATUS, rd_val);             // 12. Lê DONE=1, ERROR=0, BLOCKS_DONE=4
         check_u32(rd_val, {20'd0, 9'd4, 1'b0, 1'b1, 1'b0}, "Secao 9: AES_STATUS (DONE=1, ERROR=0, BLOCKS=4)");
         spi_write(ADDR_SYSTEM_CONTROL, {28'd0, 2'b01, 1'b1, 1'b0}); // 13. MEM_SEL_AES=0
@@ -628,7 +628,7 @@ module minisoc_spi_tb;
                 aes_error       = 1'($urandom());
                 aes_blocks_done = 9'($urandom());
                 pll_locked      = 1'($urandom());
-                repeat (2) @(posedge clk);
+                wait_clk(2);
 
                 ref_regs[ADDR_AES_STATUS[3:0]]    = {20'd0, aes_blocks_done, aes_error, aes_done, aes_busy};
                 ref_regs[ADDR_SYSTEM_STATUS[3:0]] = {31'd0, pll_locked};
@@ -648,7 +648,9 @@ module minisoc_spi_tb;
                         ref_regs[addr_idx] = {27'd0, wdata[4:2], wdata[1], 1'b0};
                     ADDR_SYSTEM_CONTROL:
                         ref_regs[addr_idx] = {28'd0, wdata[3:2], wdata[1], wdata[0]};
-                    default: ; // Registradores R (0x0C, 0x0D, 0x0F): não alterados
+                    default: begin
+                        // Registradores R (0x0C, 0x0D, 0x0F): não alterados
+                    end
                 endcase
 
                 exp_val = ref_regs[addr_idx];

@@ -131,7 +131,9 @@ module minisoc_spi (
                             cfg_pll_enable  <= rx_frame_cap.data[1];
                             cfg_mem_sel_aes <= rx_frame_cap.data[0];
                         end
-                        default: ; // Somente leitura e NOP (6'h3F) ignorados
+                        default: begin
+                            // Somente leitura e NOP (6'h3F) ignorados
+                        end
                     endcase
                 end else begin
                     // READ request (RWb == 1): carrega tx_data_buf para a próxima transação
@@ -152,7 +154,9 @@ module minisoc_spi (
                         6'h0D: tx_data_buf <= VERSION;
                         6'h0E: tx_data_buf <= {28'd0, cfg_pll_div_sel, cfg_pll_enable, cfg_mem_sel_aes};
                         6'h0F: tx_data_buf <= {31'd0, pll_locked};
-                        6'h3F: ; // NOP: mantém tx_data_buf intacto
+                        6'h3F: begin
+                            // NOP: mantém tx_data_buf intacto
+                        end
                         default: tx_data_buf <= 32'd0;
                     endcase
                 end

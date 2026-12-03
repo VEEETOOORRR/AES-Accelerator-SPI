@@ -224,9 +224,7 @@ module minisoc_aes_dp_tb;
             key_in               = 128'd0;
             state_in             = 128'd0;
             expected_blocks_done = 9'd0;
-            @(posedge clk);
-            #1;
-            rst = 1'b0;
+            @(posedge clk) #1 rst = 1'b0;
         end
     endtask
 
@@ -248,17 +246,14 @@ module minisoc_aes_dp_tb;
             cycles_taken = 0;
 
             // Aplica state_in, key_in, decrypt e start juntos antes da borda de subida
-            @(negedge clk);
-            mode     = 3'b000;
+            @(negedge clk) mode = 3'b000;
             decrypt  = decrypt_in;
             key_in   = key_vec;
             state_in = data_in;
             start    = 1'b1;
 
             // Borda de captura do start
-            @(posedge clk);
-            #1;
-            start    = 1'b0;
+            @(posedge clk) #1 start = 1'b0;
             // Altera entradas apos a borda de start para garantir que foram registradas no pulso
             state_in = ~data_in;
             key_in   = ~key_vec;
@@ -274,9 +269,7 @@ module minisoc_aes_dp_tb;
 
             // Aguarda conclusão (done == 1) com limite de segurança
             while (done !== 1'b1 && timeout < 120) begin
-                @(posedge clk);
-                #1;
-                timeout++;
+                @(posedge clk) #1 timeout++;
                 cycles_taken++;
             end
 

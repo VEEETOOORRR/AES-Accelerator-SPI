@@ -155,9 +155,7 @@ module minisoc_aes_key_exp_tb;
             decrypt  = 1'b0;
             key_in   = 128'd0;
             key_addr = 4'd0;
-            @(posedge clk);
-            #1;
-            rst = 1'b0;
+            @(posedge clk) #1 rst = 1'b0;
         end
     endtask
 
@@ -173,7 +171,7 @@ module minisoc_aes_key_exp_tb;
         begin
             decrypt  = decrypt_in;
             key_addr = addr_in;
-            #2; // Propagação combinacional da leitura (e InvMixColumns quando decrypt=1)
+            #2 // Propagação combinacional da leitura (e InvMixColumns quando decrypt=1)
             test_count++;
             mismatch = (key_out !== exp_key);
 
@@ -201,14 +199,11 @@ module minisoc_aes_key_exp_tb;
             exp_failed = 1'b0;
 
             // Aplica key_in junto com o pulso de start
-            @(negedge clk);
-            key_in = new_key;
+            @(negedge clk) key_in = new_key;
             start  = 1'b1;
 
             // Ciclo 0: borda de subida registra keys_reg[0] e key_ready <= 0
-            @(posedge clk);
-            #1;
-            start = 1'b0;
+            @(posedge clk) #1 start = 1'b0;
 
             test_count++;
             if (key_ready !== 4'd0) begin
@@ -219,9 +214,7 @@ module minisoc_aes_key_exp_tb;
 
             // Ciclos 1 a 10: gera uma chave por ciclo e atualiza key_ready de 1 até 10
             for (int r = 1; r <= 10; r++) begin
-                @(posedge clk);
-                #1;
-                test_count++;
+                @(posedge clk) #1 test_count++;
                 if (key_ready !== 4'(r)) begin
                     error_count++;
                     exp_failed = 1'b1;
@@ -243,13 +236,10 @@ module minisoc_aes_key_exp_tb;
         input bit           verbose = 1'b1
     );
         begin
-            @(negedge clk);
-            key_in = same_key;
+            @(negedge clk) key_in = same_key;
             start  = 1'b1;
 
-            @(posedge clk);
-            #1;
-            start = 1'b0;
+            @(posedge clk) #1 start = 1'b0;
 
             test_count++;
             if (key_ready !== 4'd10) begin
