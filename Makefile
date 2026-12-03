@@ -9,7 +9,7 @@ NETLIST_DIR = $(SCRIPTS_DIR)/netlist
 # ==========================================
 # Arquivos
 # ==========================================
-RTL_FILES = $(RTL_DIR)/*.sv
+RTL_FILES = $(RTL_DIR)/*/*.sv
 TB_FILES  = $(TB_DIR)/*.sv
 PKG_FILES = $(RTL_DIR)/pkg/*.sv
 
