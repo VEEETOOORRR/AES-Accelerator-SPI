@@ -13,7 +13,7 @@ module minisoc_pll_mock_tb;
     logic       rst_n;
     logic       enable;
     logic [1:0] div_sel;
-    logic      locked;
+    logic       locked;
     logic       sys_clk;
 
     // Geração do clock de referência (2 GHz)
@@ -22,8 +22,8 @@ module minisoc_pll_mock_tb;
 
     // Instanciação do DUT
     minisoc_pll_mock dut (
-        .clk      (clk),
-        .rst_n    (rst_n),
+        .clk    (clk),
+        .rst_n  (rst_n),
         .enable (enable),
         .div_sel(div_sel),
         .locked (locked),
@@ -87,17 +87,17 @@ module minisoc_pll_mock_tb;
             rise_seen         = 1'b0;
             unlocked_edge_cnt = 0;
             rst_n             = 1'b0;
-            enable          = 1'b0;
-            div_sel         = 2'b00;
+            enable            = 1'b0;
+            div_sel           = 2'b00;
             wait_clk(10);
             @(negedge clk) rst_n = 1'b1;
             wait_clk(5);
         end
     endtask
 
-    // Habilita o PLL, verifica que sys_clk não oscila antes delocked=1 e retorna ciclos até lock
+    // Habilita o PLL, verifica que sys_clk não oscila antes de locked=1 e retorna ciclos até lock
     task automatic enable_and_wait_lock(
-        input  logic [1:0] div_sel,
+        input  logic [1:0] div_sel_in,
         input  string      label,
         output int         lock_cycles
     );
@@ -107,11 +107,11 @@ module minisoc_pll_mock_tb;
             timeout           = 0;
             unlocked_edge_cnt = 0;
 
-            @(negedge clk) div_sel = div_sel;
+            @(negedge clk) div_sel = div_sel_in;
             check_no_sys_clk = 1'b1;
-            enable         = 1'b1;
+            enable           = 1'b1;
 
-            // Aguardalocked == 1 (faixa esperada do mock: ~18..81 ciclos de clk)
+            // Aguarda locked == 1 (faixa esperada do mock: ~18..81 ciclos de clk)
             while ((locked !== 1'b1) && (timeout < 200)) begin
                 @(posedge clk) #0.05 timeout++;
                 if (locked !== 1'b1) begin
@@ -119,13 +119,13 @@ module minisoc_pll_mock_tb;
                 end
             end
 
-            // Desativa checagem de bloqueio somente apóslocked == 1
+            // Desativa checagem de bloqueio somente após locked == 1
             check_no_sys_clk = 1'b0;
 
             test_count++;
             if (locked !== 1'b1) begin
                 error_count++;
-                $display("[ERRO] [%s] TIMEOUT aguardandolocked == 1!", label);
+                $display("[ERRO] [%s] TIMEOUT aguardando locked == 1!", label);
             end else if (unlocked_edge_cnt !== 0) begin
                 error_count++;
                 $display("[ERRO] [%s] REQ-PLL-01 violado: %0d borda(s) em sys_clk antes do lock!",
@@ -143,7 +143,7 @@ module minisoc_pll_mock_tb;
 
     // Mede período e duty cycle de sys_clk para um divisor específico
     task automatic verify_divisor(
-        input logic [1:0] div_sel,
+        input logic [1:0] div_sel_in,
         input int         div_factor,
         input string      freq_label
     );
@@ -163,7 +163,7 @@ module minisoc_pll_mock_tb;
             @(negedge clk) enable = 1'b0;
             wait_clk(div_factor * 2 + 4);
 
-            enable_and_wait_lock(div_sel, $sformatf("Divisor /%0d (%s)", div_factor, freq_label), lock_cyc);
+            enable_and_wait_lock(div_sel_in, $sformatf("Divisor /%0d (%s)", div_factor, freq_label), lock_cyc);
 
             if (locked === 1'b1) begin
                 // Aguarda 1ª borda de subida de sys_clk para iniciar medição de período e pulso alto
@@ -193,12 +193,12 @@ module minisoc_pll_mock_tb;
                 // Desabilita PLL mantendo monitor de largura de pulso alto para checar ausência de glitch
                 @(negedge clk) enable = 1'b0;
 
-                // Verifica queda imediata delocked no próximo posedge clk
+                // Verifica queda imediata de locked no próximo posedge clk
                 @(posedge clk) #0.05 test_count++;
                 if (locked !== 1'b0) begin
                     error_count++;
-                    $display("[ERRO] [/%0d]locked nao caiu imediatamente apos enable=0 (locked=%0b).",
-                             div_factor,locked);
+                    $display("[ERRO] [/%0d] locked nao caiu imediatamente apos enable=0 (locked=%0b).",
+                             div_factor, locked);
                 end
 
                 // Aguarda possível conclusão limpa da fase alta em andamento (máx 1 período)
@@ -257,8 +257,8 @@ module minisoc_pll_mock_tb;
             test_count++;
             if (locked !== 1'b0 || sys_clk !== 1'b0) begin
                 error_count++;
-                $display("[ERRO] Com enable=0 e div_sel=%02b:locked=%0b, sys_clk=%0b (esperados 0).",
-                         2'(d),locked, sys_clk);
+                $display("[ERRO] Com enable=0 e div_sel=%02b: locked=%0b, sys_clk=%0b (esperados 0).",
+                         2'(d), locked, sys_clk);
             end
         end
         check_no_sys_clk = 1'b0;
@@ -268,7 +268,7 @@ module minisoc_pll_mock_tb;
             error_count++;
             $display("[ERRO] Detectadas %0d bordas em sys_clk com PLL desabilitado!", unlocked_edge_cnt);
         end else begin
-            $display("[OK] PLL desabilitado:locked=0 e 0 bordas em sys_clk para todos os divisores.");
+            $display("[OK] PLL desabilitado: locked=0 e 0 bordas em sys_clk para todos os divisores.");
         end
 
         // ====================================================================
@@ -287,7 +287,7 @@ module minisoc_pll_mock_tb;
         @(negedge clk) div_sel = 2'b01;
         unlocked_edge_cnt = 0;
         check_no_sys_clk  = 1'b1;
-        enable          = 1'b1;
+        enable            = 1'b1;
         wait_clk(6); // Menor que o mínimo de 16 ciclos
         @(negedge clk) enable = 1'b0;
         wait_clk(20);
@@ -296,10 +296,10 @@ module minisoc_pll_mock_tb;
         test_count++;
         if (locked !== 1'b0 || unlocked_edge_cnt !== 0) begin
             error_count++;
-            $display("[ERRO] Interrupcao de lock falhou:locked=%0b, bordas=%0d (esperados 0).",
-                    locked, unlocked_edge_cnt);
+            $display("[ERRO] Interrupcao de lock falhou: locked=%0b, bordas=%0d (esperados 0).",
+                     locked, unlocked_edge_cnt);
         end else begin
-            $display("[OK] Interrupcao durante aquisicao mantevelocked=0 e 0 bordas em sys_clk.");
+            $display("[OK] Interrupcao durante aquisicao manteve locked=0 e 0 bordas em sys_clk.");
         end
 
         // Confirma que após interrupção, nova habilitação trava corretamente
@@ -352,7 +352,7 @@ module minisoc_pll_mock_tb;
         #0.05 test_count++;
         if (locked !== 1'b0) begin
             error_count++;
-            $display("[ERRO]locked nao foi zerado imediatamente ao aplicar rst_n=0!");
+            $display("[ERRO] locked nao foi zerado imediatamente ao aplicar rst_n=0!");
         end
 
         wait_clk(10);
@@ -373,10 +373,10 @@ module minisoc_pll_mock_tb;
             test_count++;
             if (locked !== 1'b1 || unlocked_edge_cnt !== 0) begin
                 error_count++;
-                $display("[ERRO] Pos-reset com enable=1 falhou:locked=%0b, bordas_antes_lock=%0d",
-                        locked, unlocked_edge_cnt);
+                $display("[ERRO] Pos-reset com enable=1 falhou: locked=%0b, bordas_antes_lock=%0d",
+                         locked, unlocked_edge_cnt);
             end else begin
-                $display("[OK] Reset em operacao zeroulocked e re-adquiriu lock em %0d ciclos (0 bordas antes do lock).",
+                $display("[OK] Reset em operacao zerou locked e re-adquiriu lock em %0d ciclos (0 bordas antes do lock).",
                          timeout);
             end
         end

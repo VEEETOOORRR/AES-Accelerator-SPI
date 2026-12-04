@@ -14,7 +14,7 @@ module minisoc_memory (
         if(wr_en) begin
             memory[addr] <= word_in;
         end else begin
-            memory[addr] <= word_out;
+            word_out <= memory[addr];
         end
     
     end

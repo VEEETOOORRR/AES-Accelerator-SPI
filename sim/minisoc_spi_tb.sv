@@ -21,7 +21,7 @@ module minisoc_spi_tb;
     logic [127:0] cfg_key;
     logic [127:0] cfg_iv;
     logic [63:0]  cfg_counter;
-    logic [31:0]  cfg_num_blocks;
+    logic [8:0]   cfg_num_blocks;
     logic [2:0]   cfg_aes_mode;
     logic         cfg_aes_decrypt;
     logic         cfg_aes_start;
@@ -309,7 +309,7 @@ module minisoc_spi_tb;
 
         test_count++;
         if (cfg_key !== 128'd0 || cfg_iv !== 128'd0 || cfg_counter !== 64'd0 ||
-            cfg_num_blocks !== 32'd0 || cfg_aes_mode !== 3'd0 ||
+            cfg_num_blocks !== 9'd0 || cfg_aes_mode !== 3'd0 ||
             cfg_aes_decrypt !== 1'b0 || cfg_aes_start !== 1'b0 ||
             cfg_mem_sel_aes !== 1'b0 || cfg_pll_enable !== 1'b0 ||
             cfg_pll_div_sel !== 2'd0 || spi_miso !== 1'b0) begin
@@ -359,8 +359,8 @@ module minisoc_spi_tb;
         spi_write(ADDR_COUNTER_HI, 32'hf0f1_f2f3);
         spi_write(ADDR_COUNTER_LO, 32'hf4f5_f6f7);
 
-        // NUM_BLOCKS (1..256)
-        spi_write(ADDR_NUM_BLOCKS, 32'h0000_0100);
+        // NUM_BLOCKS (9 bits úteis [8:0], 1..256; escreve 1s nos bits reservados [31:9])
+        spi_write(ADDR_NUM_BLOCKS, 32'hFFFF_FE00 | 32'h0000_0100);
 
         // AES_CONTROL: escreve 1s nos bits reservados [31:5], MODE=3'b101, DECRYPT=1'b1, START=1'b0
         spi_write(ADDR_AES_CONTROL, 32'hFFFF_FFE0 | {27'd0, 3'b101, 1'b1, 1'b0});
@@ -393,7 +393,7 @@ module minisoc_spi_tb;
             $display("[OK] Porta cfg_counter = 0x%016X.", cfg_counter);
         end
 
-        check_u32(cfg_num_blocks, 32'h0000_0100, "Porta cfg_num_blocks");
+        check_u32({23'd0, cfg_num_blocks}, 32'h0000_0100, "Porta cfg_num_blocks");
         check_u32({27'd0, cfg_aes_mode, cfg_aes_decrypt, cfg_aes_start},
                   {27'd0, 3'b101, 1'b1, 1'b0}, "Portas cfg_aes_mode/decrypt/start");
         check_u32({28'd0, cfg_pll_div_sel, cfg_pll_enable, cfg_mem_sel_aes},
@@ -642,8 +642,10 @@ module minisoc_spi_tb;
                 case ({2'b00, addr_idx})
                     ADDR_KEY0, ADDR_KEY1, ADDR_KEY2, ADDR_KEY3,
                     ADDR_IV0,  ADDR_IV1,  ADDR_IV2,  ADDR_IV3,
-                    ADDR_COUNTER_HI, ADDR_COUNTER_LO, ADDR_NUM_BLOCKS:
+                    ADDR_COUNTER_HI, ADDR_COUNTER_LO:
                         ref_regs[addr_idx] = wdata;
+                    ADDR_NUM_BLOCKS:
+                        ref_regs[addr_idx] = {23'd0, wdata[8:0]};
                     ADDR_AES_CONTROL:
                         ref_regs[addr_idx] = {27'd0, wdata[4:2], wdata[1], 1'b0};
                     ADDR_SYSTEM_CONTROL:
