@@ -4,17 +4,13 @@ module minisoc_aes_dp_tb;
 
     // Sinais para conectar ao DUT
     logic         clk;
-    logic         rst;
+    logic         rst_n;
     logic [127:0] key_in;
     logic [127:0] state_in;
     logic [127:0] state_out;
-    logic [2:0]   mode;
     logic         decrypt;     // 0 -> Encrypt, 1 -> Decrypt (EQINVCIPHER)
     logic         start;
-    logic [8:0]   blocks_done;
-    logic         error;
     logic         done;
-    logic         busy;
 
     // Geração de clock (período = 10 ns)
     initial clk = 1'b0;
@@ -22,18 +18,14 @@ module minisoc_aes_dp_tb;
 
     // Instanciação do DUT
     minisoc_aes_dp dut (
-        .clk        (clk),
-        .rst        (rst),
-        .key_in     (key_in),
-        .state_in   (state_in),
-        .state_out  (state_out),
-        .mode       (mode),
-        .decrypt    (decrypt),
-        .start      (start),
-        .blocks_done(blocks_done),
-        .error      (error),
-        .done       (done),
-        .busy       (busy)
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .key_in   (key_in),
+        .state_in (state_in),
+        .state_out(state_out),
+        .decrypt  (decrypt),
+        .start    (start),
+        .done     (done)
     );
 
     // ========================================================================
@@ -209,7 +201,6 @@ module minisoc_aes_dp_tb;
 
     int error_count;
     int test_count;
-    logic [8:0] expected_blocks_done;
 
     // ========================================================================
     // Tasks Auxiliares de Verificação
@@ -217,18 +208,16 @@ module minisoc_aes_dp_tb;
 
     task automatic apply_reset();
         begin
-            rst                  = 1'b1;
-            start                = 1'b0;
-            decrypt              = 1'b0;
-            mode                 = 3'b000; // ECB
-            key_in               = 128'd0;
-            state_in             = 128'd0;
-            expected_blocks_done = 9'd0;
-            @(posedge clk) #1 rst = 1'b0;
+            rst_n    = 1'b0;
+            start    = 1'b0;
+            decrypt  = 1'b0;
+            key_in   = 128'd0;
+            state_in = 128'd0;
+            @(negedge clk) rst_n = 1'b1;
         end
     endtask
 
-    // Executa 1 bloco completo no minisoc_aes_dp (start entra junto com state_in e key_in)
+    // Executa 1 bloco completo no minisoc_aes_dp (start entra junto com state_in, key_in e decrypt)
     task automatic run_block(
         input  logic         decrypt_in,
         input  logic [127:0] key_vec,
@@ -238,16 +227,13 @@ module minisoc_aes_dp_tb;
         output int           cycles_taken,
         input  bit           verbose = 1'b1
     );
-        int   timeout;
-        logic timed_out;
+        int timeout;
         begin
             timeout      = 0;
-            timed_out    = 1'b0;
             cycles_taken = 0;
 
             // Aplica state_in, key_in, decrypt e start juntos antes da borda de subida
-            @(negedge clk) mode = 3'b000;
-            decrypt  = decrypt_in;
+            @(negedge clk) decrypt = decrypt_in;
             key_in   = key_vec;
             state_in = data_in;
             start    = 1'b1;
@@ -259,12 +245,12 @@ module minisoc_aes_dp_tb;
             key_in   = ~key_vec;
             decrypt  = ~decrypt_in;
 
-            // Verifica ativação de busy e limpeza de done
+            // Verifica limpeza de done apos start
             test_count++;
-            if (busy !== 1'b1 || done !== 1'b0) begin
+            if (done !== 1'b0) begin
                 error_count++;
-                $display("[ERRO] [%s] '%s': status invalido apos start (busy=%0b, done=%0b; esperado busy=1, done=0)",
-                         decrypt_in ? "DEC" : "ENC", test_name, busy, done);
+                $display("[ERRO] [%s] '%s': done deveria ser 0 logo apos start (obtido=%0b)",
+                         decrypt_in ? "DEC" : "ENC", test_name, done);
             end
 
             // Aguarda conclusão (done == 1) com limite de segurança
@@ -274,28 +260,23 @@ module minisoc_aes_dp_tb;
             end
 
             if (done !== 1'b1) begin
-                timed_out = 1'b1;
                 error_count++;
                 test_count++;
                 $display("[ERRO] [%s] '%s': TIMEOUT aguardando sinal done!",
                          decrypt_in ? "DEC" : "ENC", test_name);
             end else begin
-                expected_blocks_done = expected_blocks_done + 9'd1;
-
-                // Verifica resultado, busy, error e blocks_done
+                // Verifica resultado final
                 test_count++;
-                if (state_out !== exp_out || busy !== 1'b0 || error !== 1'b0 || blocks_done !== expected_blocks_done) begin
+                if (state_out !== exp_out) begin
                     error_count++;
                     $display("[ERRO] Falha no teste '%s' (%s):", test_name, decrypt_in ? "DEC" : "ENC");
                     $display("       Key:         0x%032X", key_vec);
                     $display("       Entrada:     0x%032X", data_in);
                     $display("       Esperado:    0x%032X", exp_out);
                     $display("       Obtido:      0x%032X", state_out);
-                    $display("       Status:      done=%0b busy=%0b error=%0b blocks_done=%0d (esp=%0d)",
-                             done, busy, error, blocks_done, expected_blocks_done);
                 end else if (verbose) begin
-                    $display("[OK] [%s] %s passou (%0d ciclos, blocks_done=%0d).",
-                             decrypt_in ? "DEC" : "ENC", test_name, cycles_taken, blocks_done);
+                    $display("[OK] [%s] %s passou (%0d ciclos).",
+                             decrypt_in ? "DEC" : "ENC", test_name, cycles_taken);
                 end
             end
         end

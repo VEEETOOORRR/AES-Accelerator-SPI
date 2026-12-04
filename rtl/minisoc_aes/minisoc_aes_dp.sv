@@ -1,35 +1,17 @@
 module minisoc_aes_dp (
     input  logic         clk,
-    input  logic         rst,
+    input  logic         rst_n,
     input  logic [127:0] key_in,
     input  logic [127:0] state_in,
     output logic [127:0] state_out,
-    // AES_CONTROL
-    input  logic [2:0]   mode,       // 000 -> ECB, 001 -> CBC, 010 -> PCBC, 011 -> CFB, 100 -> OFB, 101 -> CTR
     input  logic         decrypt,    // 0 -> Encrypt, 1 -> Decrypt
-    input  logic         start,      // Pulso para iniciar o processo
-    // AES_STATUS
-    output logic [8:0]   blocks_done,
-    output logic         error,
-    output logic         done,
-    output logic         busy
+    input  logic         start, 
+    output logic         done
 );
 
     // =========================================================================
     // TYPEDEFS
     // =========================================================================
-
-    typedef struct packed {
-        logic [2:0] mode; // 000 -> ECB, 001 -> CBC, 010 -> PCBC, 011 -> CFB, 100 -> OFB, 101 -> CTR. NÃO USADO POR ENQUANTO!
-        logic       decrypt; // 0 -> Encrypt, 1 -> Decrypt
-    } control_t;
-
-    typedef struct packed {
-        logic [8:0] blocks_done;
-        logic       error;
-        logic       done;
-        logic       busy;
-    } status_t;
 
     typedef enum logic [3:0] {
         IDLE,
@@ -39,7 +21,7 @@ module minisoc_aes_dp (
         CHECK_ROUND_KEY,
         ADD_ROUND_KEY,
         DONE
-    } fsm_t;
+    } fsm_aes_dp_t;
 
     // =========================================================================
     // REGISTRADORES INTERNOS
@@ -47,9 +29,9 @@ module minisoc_aes_dp (
 
     logic [127:0] state_reg; // Registrador contendo o dado a ser criptografado/descriptografado
     logic [3:0]   round;
-    control_t     control_reg;
-    status_t      status_reg;
-    fsm_t         fsm_aes;
+    logic         decrypt_reg;
+    logic         done_reg;
+    fsm_aes_dp_t  fsm_aes_dp;
 
 
     // =========================================================================
@@ -80,28 +62,28 @@ module minisoc_aes_dp (
     );
 
     minisoc_aes_mix_columns mix_columns (
-        .decrypt  (control_reg.decrypt),
+        .decrypt  (decrypt_reg),
         .state_in (demux_mix_in),
         .state_out(mux_mix_out)
     );
 
     minisoc_aes_shift_rows shift_rows (
-        .decrypt  (control_reg.decrypt),
+        .decrypt  (decrypt_reg),
         .state_in (demux_shift_in),
         .state_out(mux_shift_out)
     );
 
     minisoc_aes_sub_bytes sub_bytes (
-        .decrypt  (control_reg.decrypt),
+        .decrypt  (decrypt_reg),
         .state_in (demux_sub_in),
         .state_out(mux_sub_out)
     );
 
     minisoc_aes_key_exp key_exp (
         .clk(clk),
-        .rst(rst),
-        .decrypt(control_reg.decrypt),
-        .start(start && (fsm_aes == IDLE)), // Proteção contra pulsos espúrios.
+        .rst_n(rst_n),
+        .decrypt(decrypt_reg),
+        .start(start && (fsm_aes_dp == IDLE)), // Proteção contra pulsos espúrios.
         .key_in(key_in),
         .key_addr(key_addr),
         .key_out(round_key),
@@ -119,15 +101,15 @@ module minisoc_aes_dp (
         demux_add_rk_in = 128'd0;
         mux_next_state  = state_reg; // Por padrão, mantém o valor atual
 
-        case (fsm_aes)
+        case (fsm_aes_dp)
             SUB_BYTES: begin
                 demux_sub_in   = state_reg;    
                 mux_next_state = mux_sub_out;
             end
 
             SHIFT_ROWS: begin
-                demux_shift_in   = state_reg;
-                mux_next_state   = mux_shift_out;
+                demux_shift_in = state_reg;
+                mux_next_state = mux_shift_out;
             end
 
             MIX_COLUMNS: begin
@@ -150,48 +132,47 @@ module minisoc_aes_dp (
     // =========================================================================
     // MÁQUINA DE ESTADOS
     // =========================================================================
-    always_ff @(posedge clk or posedge rst) begin
-        if (rst) begin
-            control_reg <= 'b0;
-            status_reg  <= 'b0;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            decrypt_reg <= 1'b0;
+            done_reg    <= 1'b0;
             state_reg   <= 'b0;
             round       <= 'b0;
-            fsm_aes     <= IDLE;
+            fsm_aes_dp  <= IDLE;
         end else begin
-            case (fsm_aes)
+            case (fsm_aes_dp)
                 IDLE: begin
                     if (start) begin
-                        state_reg           <= state_in; // Carrega o bloco inicial na memória
-                        control_reg.decrypt <= decrypt;
-                        status_reg.busy     <= 1'b1;
-                        status_reg.done     <= 1'b0;
-                        round               <= 'b0;
-                        fsm_aes             <= CHECK_ROUND_KEY; // Vai realizar o XOR com a chave original
+                        state_reg   <= state_in; // Carrega o bloco inicial na memória
+                        decrypt_reg <= decrypt;
+                        done_reg    <= 1'b0;
+                        round       <= 'b0;
+                        fsm_aes_dp  <= CHECK_ROUND_KEY; // Vai realizar o XOR com a chave original
                     end
                 end
 
                 SUB_BYTES: begin
                     state_reg <= mux_next_state; // Sobrescreve com SubBytes
-                    fsm_aes   <= SHIFT_ROWS;
+                    fsm_aes_dp   <= SHIFT_ROWS;
                 end
 
                 SHIFT_ROWS: begin
                     state_reg <= mux_next_state; // Sobrescreve com ShiftRows
-                    if (round < 4'd10) fsm_aes <= MIX_COLUMNS;
-                    else               fsm_aes <= CHECK_ROUND_KEY;
+                    if (round < 4'd10) fsm_aes_dp <= MIX_COLUMNS;
+                    else               fsm_aes_dp <= CHECK_ROUND_KEY;
                 end
 
                 MIX_COLUMNS: begin
                     state_reg <= mux_next_state; // Sobrescreve com MixColumns
-                    fsm_aes   <= CHECK_ROUND_KEY;
+                    fsm_aes_dp   <= CHECK_ROUND_KEY;
                 end
 
                 CHECK_ROUND_KEY: begin
                     // Apenas aguarda a chave; state_reg mantém seu valor
-                    if(control_reg.decrypt == 0) begin
-                        if (key_ready >= round) fsm_aes <= ADD_ROUND_KEY;
+                    if (decrypt_reg == 1'b0) begin
+                        if (key_ready >= round) fsm_aes_dp <= ADD_ROUND_KEY;
                     end else begin
-                        if (key_ready >= (4'd10 - round)) fsm_aes <= ADD_ROUND_KEY;
+                        if (key_ready >= (4'd10 - round)) fsm_aes_dp <= ADD_ROUND_KEY;
                     end
                 end
 
@@ -199,21 +180,19 @@ module minisoc_aes_dp (
                     if (round < 4'd10) begin
                         state_reg <= mux_next_state; // Sobrescreve com AddRoundKey
                         round     <= round + 4'd1;
-                        fsm_aes   <= SUB_BYTES;
+                        fsm_aes_dp   <= SUB_BYTES;
                     end else begin
                         state_reg <= mux_next_state; // Sobrescreve resultado final
-                        fsm_aes   <= DONE;
+                        fsm_aes_dp   <= DONE;
                     end
                 end
 
                 DONE: begin
-                    status_reg.done        <= 1'b1;
-                    status_reg.busy        <= 1'b0;
-                    status_reg.blocks_done <= status_reg.blocks_done + 1;
-                    fsm_aes                <= IDLE;
+                    done_reg   <= 1'b1;
+                    fsm_aes_dp <= IDLE;
                 end
 
-                default: fsm_aes <= IDLE;
+                default: fsm_aes_dp <= IDLE;
             endcase
         end
     end
@@ -222,14 +201,14 @@ module minisoc_aes_dp (
     always_comb begin
         key_addr = 4'hF;
 
-        case (fsm_aes)
+        case (fsm_aes_dp)
             ADD_ROUND_KEY: begin
-                if(control_reg.decrypt == 0) key_addr = round;
+                if (decrypt_reg == 1'b0) key_addr = round;
                 else key_addr = (4'd10 - round); // Para decriptação, são usadas as chaves na ordem inversa
             end
 
             CHECK_ROUND_KEY: begin
-                if(control_reg.decrypt == 0) key_addr = round;
+                if (decrypt_reg == 1'b0) key_addr = round;
                 else key_addr = (4'd10 - round); // Para decriptação, são usadas as chaves na ordem inversa
             end
 
@@ -243,9 +222,6 @@ module minisoc_aes_dp (
     // =========================================================================
 
     assign state_out = state_reg;
-    assign blocks_done = status_reg.blocks_done;
-    assign error = status_reg.error;
-    assign done = status_reg.done;
-    assign busy = status_reg.busy;
+    assign done = done_reg;
 
 endmodule
