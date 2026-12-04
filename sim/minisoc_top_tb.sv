@@ -8,6 +8,7 @@ module minisoc_top_tb;
     minisoc_aes_key_exp_tb     #(.STANDALONE(0)) keyExp_tb();
     minisoc_aes_dp_tb          #(.STANDALONE(0)) dp_tb();
     minisoc_spi_tb             #(.STANDALONE(0)) spi_tb();
+    minisoc_pll_mock_tb        #(.STANDALONE(0)) pllMock_tb();
 
     int total_errors;
 
@@ -18,13 +19,15 @@ module minisoc_top_tb;
         keyExp_tb.run_tests();
         dp_tb.run_tests();
         spi_tb.run_tests();
+        pllMock_tb.run_tests();
 
         total_errors = subBytes_tb.error_count +
                        shiftRows_tb.error_count +
                        mixColumns_tb.error_count +
                        keyExp_tb.error_count +
                        dp_tb.error_count +
-                       spi_tb.error_count;
+                       spi_tb.error_count +
+                       pllMock_tb.error_count;
 
         $display("================================================================");
         if (total_errors == 0)
