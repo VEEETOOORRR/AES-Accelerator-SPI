@@ -1,7 +1,7 @@
 module minisoc_memory (
     input  logic        clk,
     input  logic        wr_en, // Write enable
-    input  logic [9:0]  addr
+    input  logic [9:0]  addr,
     input  logic [31:0] word_in,
     output logic [31:0] word_out
 

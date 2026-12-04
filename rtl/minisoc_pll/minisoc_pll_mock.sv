@@ -30,23 +30,23 @@ module minisoc_pll_mock (
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            o_locked    <= 1'b0;
+            locked    <= 1'b0;
             locking     <= 1'b0;
             lock_cnt    <= 8'd0;
             lock_target <= 8'd0;
-        end else if (!i_enable) begin
+        end else if (!enable) begin
             // Quando desabilitado, perde o lock imediatamente
-            o_locked    <= 1'b0;
+            locked    <= 1'b0;
             locking     <= 1'b0;
             lock_cnt    <= 8'd0;
-        end else if (!o_locked) begin
+        end else if (!locked) begin
             if (!locking) begin
                 // Captura alvo pseudoaleatório entre 16 e 79 ciclos de clk
                 locking     <= 1'b1;
                 lock_target <= {2'b00, lfsr[5:0]} + 8'd16;
                 lock_cnt    <= 8'd0;
             end else if (lock_cnt >= lock_target) begin
-                o_locked    <= 1'b1;
+                locked    <= 1'b1;
                 locking     <= 1'b0;
             end else begin
                 lock_cnt    <= lock_cnt + 8'd1;
@@ -69,7 +69,7 @@ module minisoc_pll_mock (
     end
 
     always_comb begin
-        case (i_div_sel)
+        case (div_sel)
             2'b00:   raw_clk = clk;        // /1 -> 2.000 GHz
             2'b01:   raw_clk = div_cnt[0]; // /2 -> 1.000 GHz
             2'b10:   raw_clk = div_cnt[1]; // /4 -> 500 MHz
@@ -86,10 +86,10 @@ module minisoc_pll_mock (
     // Atualiza o enable apenas na fase baixa de raw_clk para evitar pulsos curtos
     always_latch begin
         if (!raw_clk) begin
-            en_latched = o_locked;
+            en_latched = locked;
         end
     end
 
-    assign o_sys_clk = raw_clk & en_latched;
+    assign sys_clk = raw_clk & en_latched;
 
 endmodule
