@@ -1,10 +1,10 @@
 module minisoc_pll_mock (
-    input  logic       clk,        // Clock de referência (2 GHz)
-    input  logic       rst_n,      // Reset global ativo em nível baixo
-    input  logic       i_enable,   // SYSTEM_CONTROL.PLL_ENABLE
-    input  logic [1:0] i_div_sel,  // SYSTEM_CONTROL.PLL_DIV_SEL
-    output logic       o_locked,   // SYSTEM_STATUS.PLL_LOCKED
-    output logic       o_sys_clk   // Clock de sistema liberado para o AES
+    input  logic       clk,      // Clock de referência (2 GHz)
+    input  logic       rst_n,    // Reset global ativo em nível baixo
+    input  logic       enable,   // SYSTEM_CONTROL.PLL_ENABLE
+    input  logic [1:0] div_sel,  // SYSTEM_CONTROL.PLL_DIV_SEL
+    output logic       locked,   // SYSTEM_STATUS.PLL_LOCKED
+    output logic       sys_clk   // Clock de sistema liberado para o AES
 );
 
     // =========================================================================

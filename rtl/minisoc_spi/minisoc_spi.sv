@@ -12,7 +12,7 @@ module minisoc_spi (
     output logic [127:0] cfg_key,
     output logic [127:0] cfg_iv,
     output logic [63:0]  cfg_counter,
-    output logic [31:0]  cfg_num_blocks,
+    output logic [8:0]   cfg_num_blocks,
     output logic [2:0]   cfg_aes_mode,
     output logic         cfg_aes_decrypt,
     output logic         cfg_aes_start,   // Pulso de 1 ciclo de clk
@@ -20,7 +20,7 @@ module minisoc_spi (
     output logic         cfg_pll_enable,
     output logic [1:0]   cfg_pll_div_sel,
 
-    // Entradas de status (vindas do AES e do PLL)
+    // Entradas de status
     input  logic         aes_busy,
     input  logic         aes_done,
     input  logic         aes_error,
@@ -94,7 +94,7 @@ module minisoc_spi (
             cfg_key         <= 128'd0;
             cfg_iv          <= 128'd0;
             cfg_counter     <= 64'd0;
-            cfg_num_blocks  <= 32'd0;
+            cfg_num_blocks  <= 9'd0;
             cfg_aes_mode    <= 3'd0;
             cfg_aes_decrypt <= 1'b0;
             cfg_aes_start   <= 1'b0;
@@ -120,7 +120,7 @@ module minisoc_spi (
                         6'h07: cfg_iv[31:0]       <= rx_frame_cap.data;
                         6'h08: cfg_counter[63:32] <= rx_frame_cap.data;
                         6'h09: cfg_counter[31:0]  <= rx_frame_cap.data;
-                        6'h0A: cfg_num_blocks     <= rx_frame_cap.data;
+                        6'h0A: cfg_num_blocks     <= rx_frame_cap.data[8:0];
                         6'h0B: begin
                             cfg_aes_mode    <= rx_frame_cap.data[4:2];
                             cfg_aes_decrypt <= rx_frame_cap.data[1];
@@ -148,7 +148,7 @@ module minisoc_spi (
                         6'h07: tx_data_buf <= cfg_iv[31:0];
                         6'h08: tx_data_buf <= cfg_counter[63:32];
                         6'h09: tx_data_buf <= cfg_counter[31:0];
-                        6'h0A: tx_data_buf <= cfg_num_blocks;
+                        6'h0A: tx_data_buf <= {23'd0, cfg_num_blocks};
                         6'h0B: tx_data_buf <= {27'd0, cfg_aes_mode, cfg_aes_decrypt, 1'b0};
                         6'h0C: tx_data_buf <= {20'd0, aes_blocks_done, aes_error, aes_done, aes_busy};
                         6'h0D: tx_data_buf <= VERSION;

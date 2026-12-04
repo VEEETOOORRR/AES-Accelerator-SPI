@@ -90,7 +90,7 @@ module minisoc_pll_mock_tb;
             i_enable          = 1'b0;
             i_div_sel         = 2'b00;
             wait_clk(10);
-            #0.1 rst_n = 1'b1;
+            @(negedge clk) rst_n = 1'b1;
             wait_clk(5);
         end
     endtask
@@ -361,7 +361,7 @@ module minisoc_pll_mock_tb;
         wait_clk(10);
 
         // Libera reset mantendo i_enable = 1: deve re-adquirir lock sem liberar o_sys_clk antes
-        #0.1 rst_n = 1'b1;
+        @(negedge clk) rst_n = 1'b1;
         begin
             int timeout;
             timeout = 0;

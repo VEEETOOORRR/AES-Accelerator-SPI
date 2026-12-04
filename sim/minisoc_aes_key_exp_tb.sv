@@ -4,7 +4,7 @@ module minisoc_aes_key_exp_tb;
 
     // Sinais para conectar ao DUT
     logic         clk;
-    logic         rst;
+    logic         rst_n;
     logic         decrypt;   // 0 -> Encrypt (w), 1 -> Decrypt / EQINVCIPHER (dw)
     logic         start;
     logic [127:0] key_in;
@@ -19,7 +19,7 @@ module minisoc_aes_key_exp_tb;
     // Instanciação do DUT
     minisoc_aes_key_exp dut (
         .clk      (clk),
-        .rst      (rst),
+        .rst_n    (rst_n),
         .decrypt  (decrypt),
         .start    (start),
         .key_in   (key_in),
@@ -150,12 +150,12 @@ module minisoc_aes_key_exp_tb;
     // Aplica reset ao DUT
     task automatic apply_reset();
         begin
-            rst      = 1'b1;
+            rst_n    = 1'b0;
             start    = 1'b0;
             decrypt  = 1'b0;
             key_in   = 128'd0;
             key_addr = 4'd0;
-            @(posedge clk) #1 rst = 1'b0;
+            @(negedge clk) rst_n = 1'b1;
         end
     endtask
 

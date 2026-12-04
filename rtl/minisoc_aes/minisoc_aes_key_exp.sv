@@ -1,6 +1,6 @@
 module minisoc_aes_key_exp (
     input  logic         clk,
-    input  logic         rst,
+    input  logic         rst_n,
     input  logic         decrypt,        // 0 -> Encrypt, 1 -> Decrypt
     input  logic         start,
     input  logic [127:0] key_in,
@@ -75,8 +75,8 @@ module minisoc_aes_key_exp (
 
     key_exp_fsm_t key_exp_fsm;
 
-    always_ff @(posedge clk or posedge rst) begin
-        if (rst) begin
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             keys_reg    <= '0;
             current_key <= 4'd0;
             key_ready   <= 4'd0;

@@ -136,7 +136,7 @@ module minisoc_spi_tb;
             aes_blocks_done = 9'd0;
             pll_locked      = 1'b0;
             wait_clk(10);
-            #0.1 rst_n = 1'b1;
+            @(negedge clk) rst_n = 1'b1;
             wait_clk(5);
         end
     endtask
