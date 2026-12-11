@@ -11,11 +11,10 @@ NETLIST_DIR = $(SCRIPTS_DIR)/netlist
 # ==========================================
 RTL_FILES = $(RTL_DIR)/*.sv $(RTL_DIR)/*/*.sv
 TB_FILES  = $(TB_DIR)/*.sv
-PKG_FILES = $(RTL_DIR)/pkg/*.sv
 
 # Top do testbench
 TOP = minisoc_top_tb
-NETLIST_FILE = $(NETLIST_DIR)/netlist_top_mapeada.v
+NETLIST_FILE = $(NETLIST_DIR)/minisoc_top_mapeada.v
 SIMV_POST_SYNTH = simv_post_synth
 LIBRARY_FILE = libs/saed32nm.v
 
@@ -68,7 +67,7 @@ synth:
 # Simulação pós síntese
 # ==========================================
 sim_netlist: clean_sim synth
-	vlogan $(VLOGAN_PARAMS) $(PKG_FILES) $(LIBRARY_FILE) $(NETLIST_FILE) $(TB_FILES)
+	vlogan $(VLOGAN_PARAMS) +define+POST_SYNTH $(PKG_FILES) $(LIBRARY_FILE) $(NETLIST_FILE) $(TB_DIR)/minisoc_top_tb.sv
 	vcs $(VCS_PARAMS) $(TOP) -o $(SIMV_POST_SYNTH)
 	./$(SIMV_POST_SYNTH)
 
@@ -81,10 +80,10 @@ clean_synth:
 		./alib-52 \
 		./default.svf \
 		./work* \
-		$(SYNTH_DIR)/*.rpt \
-		$(SYNTH_DIR)/*.ddc \
-		$(SYNTH_DIR)/*.db \
-		$(SYNTH_DIR)/*_syn.v \
+		$(SCRIPTS_DIR)/*.rpt \
+		$(SCRIPTS_DIR)/*.ddc \
+		$(SCRIPTS_DIR)/*.db \
+		$(SCRIPTS_DIR)/*_syn.v \
 		$(NETLIST_DIR) \
 		$(REPORTS_DIR)
 

@@ -1,10 +1,9 @@
 # ============================================================
-# Synopsys Design Compiler Setup
+# Synopsys Design Compiler Setup - MiniSoC AES
 # ============================================================
 
 # ------------------------------------------------------------
 # Diretório atual de onde o dc_shell será executado
-# Pega o diretório atual "pwd"
 # ------------------------------------------------------------
 set ROOT_DIR [pwd]
 
@@ -14,11 +13,16 @@ set ROOT_DIR [pwd]
 set_app_var search_path [list \
     $ROOT_DIR \
     $ROOT_DIR/rtl \
+    $ROOT_DIR/rtl/minisoc_aes \
+    $ROOT_DIR/rtl/minisoc_spi \
+    $ROOT_DIR/rtl/minisoc_pll \
+    $ROOT_DIR/rtl/minisoc_mem \
     $ROOT_DIR/libs \
 ]
 
 # ------------------------------------------------------------
 # Biblioteca alvo
+# ------------------------------------------------------------
 set_app_var target_library [list \
     saed32rvt_tt1p05v25c.db \
 ]
@@ -53,42 +57,28 @@ set_app_var synthetic_library [list \
 define_design_lib WORK -path ./work
 
 # ------------------------------------------------------------
-# Configurações SystemVerilog
+# Configurações SystemVerilog / RTL DRC
 # ------------------------------------------------------------
-
-# Habilita mensagens mais detalhadas de
-# RTL Design Rule Checks (RTL DRC) durante
-# leitura/elaboração do RTL.
-set hdlin_enable_rtldrc_info true
-
-# Pede ao DC para verificar inferência de latches.
-set hdlin_check_no_latch true
-
-# Desabilita clock gating automático.
-# Usaremos no começo para evitar "células estranhas"
-# Depois, click gating é necessário
-set compile_autonogate true
+set_app_var hdlin_enable_rtldrc_info true
+set_app_var hdlin_check_no_latch true
+# Nota: clock gating automático permanece desabilitado em compile_ultra
+# enquanto a opção -gate_clock não for passada.
 
 # ------------------------------------------------------------
 # Debug
 # ------------------------------------------------------------
 puts "\n=================================================="
-puts "Design Compiler Setup"
+puts "Design Compiler Setup - MiniSoC AES"
 puts "=================================================="
+puts "ROOT_DIR       : $ROOT_DIR"
+puts "search_path    : $search_path"
+puts "target_library : $target_library"
+puts "link_library   : $link_library"
 
-puts "\nROOT_DIR"
-puts $ROOT_DIR
-
-puts "\nsearch_path"
-puts $search_path
-
-puts "\ntarget_library"
-puts $target_library
-
-puts "\nlink_library"
-puts $link_library
-
-puts "\nTestando acesso às bibliotecas"
-sh ls -l $ROOT_DIR/libs/
-
+if { [file isdirectory "$ROOT_DIR/libs"] } {
+    puts "\nConteúdo de $ROOT_DIR/libs:"
+    sh ls -l $ROOT_DIR/libs/
+} else {
+    puts "\nAVISO: diretório $ROOT_DIR/libs não encontrado (verifique o caminho das bibliotecas .db)."
+}
 puts "==================================================\n"

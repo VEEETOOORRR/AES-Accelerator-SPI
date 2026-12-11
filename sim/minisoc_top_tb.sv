@@ -2,6 +2,7 @@
 
 module minisoc_top_tb;
 
+`ifndef POST_SYNTH
     // ========================================================================
     // 1. Instanciação dos Testbenches Unitários de Todos os Módulos
     // ========================================================================
@@ -15,6 +16,7 @@ module minisoc_top_tb;
     minisoc_pll_mock_tb        #(.STANDALONE(0)) pllMock_tb();
     minisoc_cdc_sync_tb        #(.STANDALONE(0)) cdcSync_tb();
     minisoc_cdc_fifo_tb        #(.STANDALONE(0)) cdcFifo_tb();
+`endif
 
     // ========================================================================
     // 2. Sistema Integrado (DUT: minisoc_top) — 4 Domínios de Clock (Seção 4.3)
@@ -699,6 +701,7 @@ module minisoc_top_tb;
         mem_i_wr_en = 1'b0;
         mem_i_addr  = 10'd0;
 
+`ifndef POST_SYNTH
         // Testes unitários de cada módulo separadamente
         subBytes_tb.run_tests();
         shiftRows_tb.run_tests();
@@ -710,10 +713,12 @@ module minisoc_top_tb;
         pllMock_tb.run_tests();
         cdcSync_tb.run_tests();
         cdcFifo_tb.run_tests();
+`endif
 
         // Teste completo do sistema integrado (minisoc_top)
         run_integration_tests();
 
+`ifndef POST_SYNTH
         total_errors = subBytes_tb.error_count +
                        shiftRows_tb.error_count +
                        mixColumns_tb.error_count +
@@ -732,6 +737,16 @@ module minisoc_top_tb;
         else
             $display("  [TOP] FALHA: %0d erro(s) no total", total_errors);
         $display("================================================================");
+`else
+        total_errors = sys_error_count;
+
+        $display("================================================================");
+        if (total_errors == 0)
+            $display("  [TOP] [POST_SYNTH] TESTBENCH INTEGRADO PASSOU");
+        else
+            $display("  [TOP] [POST_SYNTH] FALHA: %0d erro(s) no total", total_errors);
+        $display("================================================================");
+`endif
         $finish;
     end
 
