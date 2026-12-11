@@ -1,12 +1,15 @@
 # ============================================================
-# Arquivo de Restrições (SDC) - Vending Machine
+# Arquivo de Restrições (SDC) - MiniSoC AES
 # ============================================================
 
-# 1. Definição do Clock Principal
-create_clock -name clk -period 6.2 [get_ports clk]
+# 1. Definição dos Clocks do sistema
+create_clock -name clk -period 10 [get_ports clk]
+create_clock -name spi_sclk -period 40 [get_ports spi_sclk]
+create_clock -name mem_clk -period 20 [get_ports mem_clk]
+
 
 # 2. Incerteza do Clock (Jitter/Skew)
-set_clock_uncertainty 0.5 [get_clocks clk]
+set_clock_uncertainty 0.1 [get_clocks clk]
 
 # 3. Atrasos de Entrada e Saída (I/O Delays)
 set_input_delay 2 -clock clk [all_inputs]

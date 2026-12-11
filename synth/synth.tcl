@@ -3,7 +3,7 @@
 # Projeto: Vending Machine (SystemVerilog)
 # ============================================================
 
-set top_module "minisoc_aes_dp"
+set top_module "minisoc_top"
 
 # 0. DIRETÓRIOS DE SAÍDA
 set reports_dir "./synth/reports"
@@ -22,7 +22,7 @@ if { ![file exists $netlist_dir] } {
 source ./synth/.synopsys_dc.setup
 
 # 2. LER OS ARQUIVOS RTL
-set rtl_files [concat [glob -nocomplain ./rtl/*.sv]]
+set rtl_files [split [exec find ./rtl -type f -name "*.sv"] "\n"]
 analyze -format sverilog $rtl_files
 
 # 3. ELABORAR O DESIGN (Módulo Principal)
@@ -33,7 +33,7 @@ link
 
 # 5. Gerar o arquivo de netlist não mapeado
 # (opcional, mas útil para depuração)
-write_file -format verilog -hier -out [file join $netlist_dir vending_top_nao_mapeada.sv]
+write_file -format verilog -hier -out [file join $netlist_dir minisoc_top_nao_mapeada.sv]
 
 # 6. CARREGAR CONSTRAINTS
 # Certifique-se de que o arquivo constraints.sdc existe na pasta scripts/
@@ -75,11 +75,11 @@ puts "\n=============================================================="
 puts "NETLISTS GERADAS"
 puts "=============================================================="
 
-write -format verilog -hierarchy -output $netlist_dir/vending_top_mapeada.v
-puts "\n--> Netlist Verilog salvo em: $netlist_dir/vending_top_mapeada.v"
+write -format verilog -hierarchy -output $netlist_dir/minisoc_top_mapeada.v
+puts "\n--> Netlist Verilog salvo em: $netlist_dir/minisoc_top_mapeada.v"
 
-write -format ddc -hierarchy -output $netlist_dir/vending_top_mapeada.ddc
-puts "--> Netlist DDC salvo em: $netlist_dir/vending_top_mapeada.ddc"
+write -format ddc -hierarchy -output $netlist_dir/minisoc_top_mapeada.ddc
+puts "--> Netlist DDC salvo em: $netlist_dir/minisoc_top_mapeada.ddc"
 
 # 11. FINALIZAR
 puts "\n=============================================================="
