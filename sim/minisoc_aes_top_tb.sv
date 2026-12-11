@@ -51,7 +51,7 @@ module minisoc_aes_top_tb;
     // ========================================================================
     logic [31:0] mem [0:1023];
 
-    always_ff @(posedge clk) begin
+    always @(posedge clk) begin
         if (wr_en) begin
             mem[state_addr] <= state_word_out;
         end else begin

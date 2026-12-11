@@ -78,18 +78,22 @@ module minisoc_pll_mock (
         endcase
     end
 
+// =========================================================================
+    // 4. Clock gating livre de glitches (registrado na borda de descida de clk)
     // =========================================================================
-    // 4. Clock gating livre de glitches (modelo comportamental de ICG)
-    // =========================================================================
-    logic en_latched;
+    logic en_gate;
 
-    // Atualiza o enable apenas na fase baixa de raw_clk para evitar pulsos curtos
-    always_latch begin
-        if (!raw_clk) begin
-            en_latched = locked;
+    // Em negedge clk, div_cnt (atualizado em posedge clk) já está estável há
+    // meio ciclo (250 ps), eliminando qualquer corrida entre locked e raw_clk.
+    // Para /1 (div_sel == 2'b00), negedge clk já é o nível baixo de raw_clk.
+    always_ff @(negedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            en_gate <= 1'b0;
+        end else if ((div_sel == 2'b00) || !raw_clk) begin
+            en_gate <= locked;
         end
     end
 
-    assign sys_clk = raw_clk & en_latched;
+    assign sys_clk = raw_clk & en_gate;
 
 endmodule
