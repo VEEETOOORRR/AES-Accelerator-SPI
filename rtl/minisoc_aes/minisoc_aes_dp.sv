@@ -151,6 +151,25 @@ module minisoc_aes_dp (
                     end
                 end
 
+                CHECK_ROUND_KEY: begin
+                    // Apenas aguarda a chave; state_reg mantém seu valor
+                    if (((decrypt_reg == 1'b0) && (key_ready >= round))
+                    || ((decrypt_reg == 1'b1) && (key_ready >= (4'd10 - round)))) begin
+                        fsm_aes_dp <= ADD_ROUND_KEY;
+                    end
+                end
+
+                ADD_ROUND_KEY: begin
+                    if (round < 4'd10) begin
+                        state_reg <= mux_next_state; // Sobrescreve com AddRoundKey
+                        round     <= round + 4'd1;
+                        fsm_aes_dp   <= SUB_BYTES;
+                    end else begin
+                        state_reg <= mux_next_state; // Sobrescreve resultado final
+                        fsm_aes_dp   <= DONE;
+                    end
+                end
+
                 SUB_BYTES: begin
                     state_reg <= mux_next_state; // Sobrescreve com SubBytes
                     fsm_aes_dp   <= SHIFT_ROWS;
@@ -165,26 +184,6 @@ module minisoc_aes_dp (
                 MIX_COLUMNS: begin
                     state_reg <= mux_next_state; // Sobrescreve com MixColumns
                     fsm_aes_dp   <= CHECK_ROUND_KEY;
-                end
-
-                CHECK_ROUND_KEY: begin
-                    // Apenas aguarda a chave; state_reg mantém seu valor
-                    if (decrypt_reg == 1'b0) begin
-                        if (key_ready >= round) fsm_aes_dp <= ADD_ROUND_KEY;
-                    end else begin
-                        if (key_ready >= (4'd10 - round)) fsm_aes_dp <= ADD_ROUND_KEY;
-                    end
-                end
-
-                ADD_ROUND_KEY: begin
-                    if (round < 4'd10) begin
-                        state_reg <= mux_next_state; // Sobrescreve com AddRoundKey
-                        round     <= round + 4'd1;
-                        fsm_aes_dp   <= SUB_BYTES;
-                    end else begin
-                        state_reg <= mux_next_state; // Sobrescreve resultado final
-                        fsm_aes_dp   <= DONE;
-                    end
                 end
 
                 DONE: begin
