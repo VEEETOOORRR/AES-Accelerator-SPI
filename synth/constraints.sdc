@@ -58,8 +58,7 @@ set_output_delay [expr {0.2 * $MEM_CLK_PERIOD}] -clock mem_clk [get_ports {mem_o
 set_max_transition 0.5 [current_design]
 
 # Driver nas entradas de dados/controle (exclui portas de clock)
-set data_inputs [remove_from_collection [all_inputs] [get_ports {clk spi_sclk mem_clk}]]
-set_driving_cell -lib_cell INVX2_RVT -pin Y $data_inputs
+set_driving_cell -lib_cell INVX2_RVT -pin Y [get_ports {rst_n spi_cs_n spi_mosi mem_i_data mem_i_wr_en mem_i_addr}]
 
 # Carga capacitiva em todas as saídas
 set_load 0.010 [all_outputs]
