@@ -36,23 +36,23 @@ São necessários datapaths diferentes para criptografar e descriptografar uma i
 
 ### AES-Sbox
 
-Criado módulo minisoc_aes_sbox contendo LUT de uma tabela de substituição.
+Criado módulo [minisoc_aes_sbox.sv](../../rtl/minisoc_aes/minisoc_aes_sbox.sv) contendo LUT de uma tabela de substituição.
 
 ### AES-SubBytes
 
-Criado módulo minisoc_aes_sub_bytes responsável por substituir os 16 bytes do estado de entrada combinacionalmente. São instanciados 16 módulos *minisoc_aes_sbox* mapeados para cada byte.
+Criado módulo [minisoc_aes_sub_bytes.sv](../../rtl/minisoc_aes/minisoc_aes_sub_bytes.sv) responsável por substituir os 16 bytes do estado de entrada combinacionalmente. São instanciados 16 módulos *[minisoc_aes_sbox.sv](../../rtl/minisoc_aes/minisoc_aes_sbox.sv)* mapeados para cada byte.
 
 ### AES-ShiftRows
 
-Módulo responsável por shiftar linhas. Inicialmente implementei utilizando vetores [3:0][3:0][7:0] para representar a matriz de estado. Tal notação facilitaria a implementação da operação de shift, mas ao ler minuciosamente o Block Guide disponibilizado e a descrição da divisão de palavras de 32 bits dentro da memória, decidi por representar as matrizes como um vetor [127:0].
+Módulo [minisoc_aes_shift_rows.sv](../../rtl/minisoc_aes/minisoc_aes_shift_rows.sv) responsável por shiftar linhas. Inicialmente implementei utilizando vetores [3:0][3:0][7:0] para representar a matriz de estado. Tal notação facilitaria a implementação da operação de shift, mas ao ler minuciosamente o Block Guide disponibilizado e a descrição da divisão de palavras de 32 bits dentro da memória, decidi por representar as matrizes como um vetor [127:0].
 
 ## Testbenches:
 
-Foram criados três arquivos de testbench. o Módulo minisoc_aes_top_tb instancia os outros dois e gera um resumo de erros detectados pelos testbenches. 
+Foram criados três arquivos de testbench. O módulo [minisoc_aes_top_tb.sv](../../sim/minisoc_aes_top_tb.sv) instancia os outros dois e gera um resumo de erros detectados pelos testbenches. 
 
 ### AES-SubBytes
 
-minisoc_aes_sub_bytes_tb verifica os módulos minisoc_aes_sub_bytes e, consequentemente, minisoc_aes_sbox. Realiza os seguintes casos de teste:
+[minisoc_aes_sub_bytes_tb.sv](../../sim/minisoc_aes_sub_bytes_tb.sv) verifica os módulos [minisoc_aes_sub_bytes.sv](../../rtl/minisoc_aes/minisoc_aes_sub_bytes.sv) e, consequentemente, [minisoc_aes_sbox.sv](../../rtl/minisoc_aes/minisoc_aes_sbox.sv). Realiza os seguintes casos de teste:
 
 - Vetor FIPS-197 Apêndice B (Rodada 1)
 - Vetor FIPS-197 Apêndice C.1 (Rodada 2)
@@ -68,7 +68,7 @@ minisoc_aes_sub_bytes_tb verifica os módulos minisoc_aes_sub_bytes e, consequen
 
 ### AES-ShiftRows
 
-minisoc_aes_shift_rows_tb verifica o módulo minisoc_aes_shift_rows. Realiza os seguintes casos de teste:
+[minisoc_aes_shift_rows_tb.sv](../../sim/minisoc_aes_shift_rows_tb.sv) verifica o módulo [minisoc_aes_shift_rows.sv](../../rtl/minisoc_aes/minisoc_aes_shift_rows.sv). Realiza os seguintes casos de teste:
 
 Vetor FIPS-197 Apêndice B (Rodada 1)
 Vetor FIPS-197 Apêndice C.1 (Rodada 2)
